@@ -26,6 +26,9 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
   <style>
     body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
@@ -67,6 +70,7 @@
 
     <!-- VISTA 1: DASHBOARD EJECUTIVO -->
     <section id="view-dashboard" class="space-y-6">
+      <div id="lavAlertPanel" class="hidden"></div>
       <div id="alertasPanel" class="hidden"></div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -696,14 +700,69 @@
       </div>
     </section>
 
+    <!-- VISTA 5: ANÁLISIS Y REPORTES -->
+    <section id="view-analisis" class="hidden space-y-5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-bold text-white">Análisis y reportes</h2>
+          <p id="anRangoLabel" class="text-[11px] text-slate-400 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="anExportPdf()" title="Descargar PDF" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-semibold active:scale-95 transition">
+            <i data-lucide="file-text" class="w-4 h-4"></i> PDF
+          </button>
+          <button type="button" onclick="anExportXlsx()" title="Descargar Excel" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold active:scale-95 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel
+          </button>
+          <button type="button" onclick="anRefresh(true)" title="Actualizar" class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 active:scale-95 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3">
+        <div id="anModes" class="flex gap-1.5 overflow-x-auto">
+          <button type="button" data-m="semana" onclick="anSetMode('semana')" class="an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Semana</button>
+          <button type="button" data-m="mes" onclick="anSetMode('mes')" class="an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Mes</button>
+          <button type="button" data-m="trimestre" onclick="anSetMode('trimestre')" class="an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Trimestre</button>
+          <button type="button" data-m="anio" onclick="anSetMode('anio')" class="an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Año</button>
+          <button type="button" data-m="rango" onclick="anSetMode('rango')" class="an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Rango</button>
+        </div>
+        <div id="anRefBox" class="flex items-center gap-2">
+          <label class="text-[11px] text-slate-400 shrink-0">Fecha de referencia</label>
+          <input type="date" id="anRef" class="flex-1 bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div id="anRangoBox" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400">Desde</label>
+            <input type="date" id="anDesde" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400">Hasta</label>
+            <input type="date" id="anHasta" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+      </div>
+
+      <div id="anBody" class="space-y-5">
+        <p class="py-8 text-center text-xs text-slate-500">Cargando análisis...</p>
+      </div>
+
+      <div id="lavCard" class="bg-slate-900 border border-sky-500/30 rounded-2xl p-4 space-y-3"></div>
+    </section>
+
   </main>
 
   <!-- NAVEGACIÓN INFERIOR -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800">
-    <div class="max-w-4xl mx-auto grid grid-cols-4 h-16">
+    <div class="max-w-4xl mx-auto grid grid-cols-5 h-16">
       <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-400">
         <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
         <span class="text-[11px] font-medium">Resumen</span>
+      </button>
+      <button onclick="switchTab('analisis')" data-tab="analisis" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">Análisis</span>
       </button>
       <button onclick="switchTab('movimientos')" data-tab="movimientos" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
         <i data-lucide="plus-circle" class="w-5 h-5"></i>
@@ -1424,6 +1483,7 @@
 
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("periodSelector").value = currentPeriod;
+      lavRenderBanner();
       document.getElementById("gastoFecha").value = today;
       document.getElementById("proyGastoFecha").value = today;
       document.getElementById("ingresoFecha").value = today;
@@ -1622,6 +1682,7 @@
         subscribeToProjects();
         subscribeToRepositorios();
         subscribeToTransferencias();
+        lavStart();
       } catch (err) {
         console.error("Error inicializando Firebase:", err);
         updateConnectionUI(false, "Error de conexión");
@@ -2135,6 +2196,8 @@
       renderIngresosList();
       renderProyectos();
       renderRepositorios();
+      lavWatch();
+      anAutoRefresh();
       if (window.lucide) lucide.createIcons();
     }
 
@@ -3659,7 +3722,7 @@
 
     // ==================== FUNCIONES GLOBALES WINDOW ====================
     window.switchTab = (tabName) => {
-      ["dashboard", "movimientos", "presupuesto", "proyectos"].forEach(v => {
+      ["dashboard", "movimientos", "presupuesto", "proyectos", "analisis"].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle("hidden", v !== tabName);
       });
       document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -3671,6 +3734,7 @@
         renderProyectos();
         if (window.lucide) lucide.createIcons();
       }
+      if (tabName === "analisis") anOpen();
       if (tabName === "movimientos") {
         recalculateFxDisplay();
         if (window.lucide) lucide.createIcons();
@@ -3795,6 +3859,7 @@
     window.openEditIngresoModal = (id) => {
       const i = state.ingresos[id];
       if (!i) return;
+      if (i.origen === "lavarapido_sync") return showToast("Este ingreso viene de Lavarápido y se actualiza solo.", true);
       document.getElementById("editIngresoId").value = id;
       document.getElementById("editIngresoFecha").value = i.fecha || "";
       document.getElementById("editIngresoCategoria").value = i.categoria || "Salario / Otros";
@@ -3861,6 +3926,9 @@
     };
 
     window.deleteIngreso = async (id) => {
+      if (state.ingresos[id] && state.ingresos[id].origen === "lavarapido_sync") {
+        return showToast("Este ingreso se sincroniza solo desde Lavarápido. Para quitarlo, desactiva la conexión en Análisis.", true);
+      }
       if (!ensureDb() || !confirm("¿Eliminar este registro de ingreso?")) return;
       const ingresoRecord = state.ingresos[id];
       await remove(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos/${id}`));
@@ -3972,6 +4040,614 @@
       t.classList.remove("hidden");
       setTimeout(() => t.classList.add("hidden"), 3200);
     }
+
+    // ==================== ANÁLISIS Y REPORTES ====================
+    let anMode = "mes", anCache = {}, anBusy = false, anPending = false, anLast = null;
+    const anCharts = {};
+    const anPad = (n) => String(n).padStart(2, "0");
+    const anYmd = (d) => `${d.getFullYear()}-${anPad(d.getMonth() + 1)}-${anPad(d.getDate())}`;
+    const anParse = (s) => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d || 1); };
+    const anAddDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const anAddMonths = (key, n) => { const [y, m] = key.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${anPad(d.getMonth() + 1)}`; };
+    const anMonthLabel = (key, long) => new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, 1).toLocaleDateString("es", long ? { month: "long", year: "numeric" } : { month: "short" });
+    const anDayLabel = (s) => anParse(s).toLocaleDateString("es", { day: "numeric", month: "short" });
+    const anPct = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
+    const anFmtPct = (p) => (p === null ? "nuevo" : `${p > 0 ? "+" : ""}${p.toFixed(1)}%`);
+    const anDiffDays = (a, b) => Math.round((anParse(b) - anParse(a)) / 864e5);
+    const anDiffMonths = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+
+    function anRange() {
+      const todayStr = anYmd(new Date());
+      const refVal = document.getElementById("anRef").value || todayStr;
+      const ref0 = anParse(refVal);
+      let s, e;
+      if (anMode === "semana") { s = anAddDays(ref0, -((ref0.getDay() + 6) % 7)); e = anAddDays(s, 6); }
+      else if (anMode === "mes") { s = new Date(ref0.getFullYear(), ref0.getMonth(), 1); e = new Date(ref0.getFullYear(), ref0.getMonth() + 1, 0); }
+      else if (anMode === "trimestre") { const q = Math.floor(ref0.getMonth() / 3) * 3; s = new Date(ref0.getFullYear(), q, 1); e = new Date(ref0.getFullYear(), q + 3, 0); }
+      else if (anMode === "anio") { s = new Date(ref0.getFullYear(), 0, 1); e = new Date(ref0.getFullYear(), 11, 31); }
+      else {
+        s = anParse(document.getElementById("anDesde").value || todayStr);
+        e = anParse(document.getElementById("anHasta").value || todayStr);
+        if (e < s) { const t = s; s = e; e = t; }
+      }
+      const days = Math.round((e - s) / 864e5) + 1;
+      let ps, pe;
+      if (anMode === "mes") { ps = new Date(s.getFullYear(), s.getMonth() - 1, 1); pe = new Date(s.getFullYear(), s.getMonth(), 0); }
+      else if (anMode === "trimestre") { ps = new Date(s.getFullYear(), s.getMonth() - 3, 1); pe = new Date(s.getFullYear(), s.getMonth(), 0); }
+      else if (anMode === "anio") { ps = new Date(s.getFullYear() - 1, 0, 1); pe = new Date(s.getFullYear() - 1, 11, 31); }
+      else { pe = anAddDays(s, -1); ps = anAddDays(pe, -(days - 1)); }
+      const r = { s: anYmd(s), e: anYmd(e), ps: anYmd(ps), pe: anYmd(pe), days };
+      r.ek = r.e; r.pek = r.pe; r.parcial = false;
+      if (todayStr >= r.s && todayStr < r.e) {
+        const el = anDiffDays(r.s, todayStr);
+        const cand = anYmd(anAddDays(ps, el));
+        r.ek = todayStr; r.pek = cand < r.pe ? cand : r.pe; r.parcial = true;
+      }
+      return r;
+    }
+
+    async function anGetMonth(m) {
+      if (m === currentPeriod) return { categorias: state.categorias, gastos: state.gastos, ingresos: state.ingresos, asignaciones: state.asignaciones };
+      if (anCache[m]) return anCache[m];
+      let v = {};
+      try { const snap = await get(ref(db, `presupuesto_pareja/${m}`)); v = snap.val() || {}; } catch (err) { console.error("Análisis: error leyendo", m, err); }
+      anCache[m] = { categorias: v.categorias || {}, gastos: v.gastos || {}, ingresos: v.ingresos || {}, asignaciones: v.asignaciones || {} };
+      return anCache[m];
+    }
+
+    window.anSetMode = (m) => { anMode = m; anSyncModeUI(); anRefresh(false); };
+
+    function anSyncModeUI() {
+      document.querySelectorAll(".an-mode").forEach((b) => {
+        const on = b.dataset.m === anMode;
+        b.className = `an-mode px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${on ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300 border border-slate-700"}`;
+      });
+      document.getElementById("anRefBox").classList.toggle("hidden", anMode === "rango");
+      document.getElementById("anRangoBox").classList.toggle("hidden", anMode !== "rango");
+    }
+
+    function anOpen() {
+      const today = anYmd(new Date());
+      ["anRef", "anHasta"].forEach((id) => { const el = document.getElementById(id); if (!el.value) el.value = today; });
+      const d = document.getElementById("anDesde");
+      if (!d.value) d.value = anYmd(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+      anSyncModeUI();
+      renderLavCard();
+      anRefresh(true);
+    }
+
+    function anAutoRefresh() {
+      const v = document.getElementById("view-analisis");
+      if (v && !v.classList.contains("hidden")) anRefresh(false);
+    }
+
+    async function anRefresh(clear) {
+      const body = document.getElementById("anBody");
+      if (!db) { body.innerHTML = `<p class="py-8 text-center text-xs text-slate-500">Conecta Firebase para ver el análisis.</p>`; return; }
+      if (anBusy) { anPending = true; return; }
+      anBusy = true;
+      try {
+        if (clear) anCache = {};
+        const r = anRange();
+        const today = anYmd(new Date()), tm = today.slice(0, 7);
+        const e1 = r.e.slice(0, 7);
+        const first = [anAddMonths(e1 > tm ? tm : e1, -5), r.ps.slice(0, 7), anAddMonths(tm, -2)].sort()[0];
+        const last = [e1, tm].sort().pop();
+        const months = [];
+        for (let m = first; m <= last && months.length < 40; m = anAddMonths(m, 1)) months.push(m);
+        const entries = await Promise.all(months.map(async (m) => [m, await anGetMonth(m)]));
+        anRender(r, Object.fromEntries(entries), months);
+      } catch (err) {
+        console.error("Error en análisis:", err);
+        body.innerHTML = `<p class="py-8 text-center text-xs text-rose-300">No se pudo generar el análisis: ${escapeHtml(err.message)}</p>`;
+      } finally {
+        anBusy = false;
+        if (anPending) { anPending = false; anRefresh(false); }
+      }
+    }
+
+    function anChart(id, cfg) {
+      if (anCharts[id]) anCharts[id].destroy();
+      const c = document.getElementById(id);
+      if (c) anCharts[id] = new Chart(c, cfg);
+    }
+
+    function anKpiCard(label, val, sub, tone) {
+      const cls = tone === "good" ? "text-emerald-400" : tone === "bad" ? "text-rose-400" : "text-slate-400";
+      return `<div class="bg-slate-850 p-3 rounded-xl border border-slate-800/80">
+        <p class="text-[11px] text-slate-400 uppercase">${label}</p>
+        <p class="text-lg font-bold text-slate-100 mt-0.5">${val}</p>
+        <p class="text-[11px] mt-0.5 ${cls}">${sub}</p></div>`;
+    }
+
+    function anRender(r, data, months) {
+      const today = anYmd(new Date()), tm = today.slice(0, 7);
+      const G = [], I = [], A = [];
+      Object.entries(data).forEach(([m, o]) => {
+        const cats = o.categorias || {};
+        Object.values(o.gastos || {}).forEach((x) => {
+          const f = String(x.fecha || "").slice(0, 10);
+          if (!f) return;
+          const c = cats[x.categoriaId] || Object.values(cats).find((k) => k.nombre === x.categoriaNombre) || {};
+          G.push({ fecha: f, monto: Number(x.monto || 0), cat: x.categoriaNombre || "Sin categoría", tipo: c.tipo === "Gasto Fijo" ? "Fijo" : "Variable", desc: x.desc || "", proy: x.proyectoNombre || "" });
+        });
+        Object.values(o.ingresos || {}).forEach((x) => {
+          const f = String(x.fecha || "").slice(0, 10);
+          if (!f) return;
+          I.push({ fecha: f, monto: Number(x.monto || 0), cat: x.categoria || "Otros", desc: x.desc || "", repo: x.repositorioNombre || "" });
+        });
+        Object.values(o.asignaciones || {}).forEach((x) => A.push({ proy: x.proyectoId, monto: Number(x.monto || 0), m }));
+      });
+
+      const inR = (x, s, e) => x.fecha >= s && x.fecha <= e;
+      const tot = (arr, s, e) => arr.filter((x) => inR(x, s, e)).reduce((a, x) => a + x.monto, 0);
+      const grp = (arr, s, e) => { const o = {}; arr.forEach((x) => { if (inR(x, s, e)) o[x.cat] = (o[x.cat] || 0) + x.monto; }); return o; };
+
+      const ing = tot(I, r.s, r.ek), gas = tot(G, r.s, r.ek), bal = ing - gas, ahorro = ing > 0 ? (bal / ing) * 100 : 0;
+      const ingP = tot(I, r.ps, r.pek), gasP = tot(G, r.ps, r.pek), balP = ingP - gasP, ahorroP = ingP > 0 ? (balP / ingP) * 100 : 0;
+      const dIng = anPct(ing, ingP), dGas = anPct(gas, gasP), dBal = bal - balP, dAh = ahorro - ahorroP;
+      const arrow = (v) => (v > 0 ? "▲" : v < 0 ? "▼" : "•");
+
+      const kpiHtml = [
+        anKpiCard("Ingresos", formatUSD(ing), `${arrow(ing - ingP)} ${anFmtPct(dIng)} vs ${formatUSD(ingP)}`, dIng === null ? "n" : dIng >= 0 ? "good" : "bad"),
+        anKpiCard("Gastos", formatUSD(gas), `${arrow(gas - gasP)} ${anFmtPct(dGas)} vs ${formatUSD(gasP)}`, dGas === null ? "n" : dGas <= 0 ? "good" : "bad"),
+        anKpiCard("Balance neto", formatUSD(bal), `${arrow(dBal)} ${dBal >= 0 ? "+" : "-"}${formatUSD(Math.abs(dBal))} vs anterior`, dBal >= 0 ? "good" : "bad"),
+        anKpiCard("Tasa de ahorro", `${ahorro.toFixed(1)}%`, `${arrow(dAh)} ${dAh >= 0 ? "+" : ""}${dAh.toFixed(1)} pts vs anterior`, dAh >= 0 ? "good" : "bad")
+      ].join("");
+
+      // ---- Gráfico 1: últimos 6 meses
+      const endM = r.e.slice(0, 7) > tm ? tm : r.e.slice(0, 7);
+      const mLabels = [], mIng = [], mGas = [];
+      for (let k = -5; k <= 0; k++) {
+        const m = anAddMonths(endM, k);
+        mLabels.push(anMonthLabel(m));
+        mIng.push(round2(tot(I, `${m}-01`, `${m}-31`)));
+        mGas.push(round2(tot(G, `${m}-01`, `${m}-31`)));
+      }
+
+      // ---- Gráfico 2: bloques del periodo vs anterior
+      const mode = r.days <= 8 ? "dia" : r.days <= 35 ? "sem" : "mes";
+      const nCur = mode === "dia" ? r.days : mode === "sem" ? Math.ceil(r.days / 7) : anDiffMonths(r.s.slice(0, 7), r.e.slice(0, 7)) + 1;
+      const idxOf = (f, s) => (mode === "dia" ? anDiffDays(s, f) : mode === "sem" ? Math.floor(anDiffDays(s, f) / 7) : anDiffMonths(s.slice(0, 7), f.slice(0, 7)));
+      const bLabels = Array.from({ length: nCur }, (_, i) =>
+        mode === "dia" ? (anMode === "semana" ? ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][i] : anDayLabel(anYmd(anAddDays(anParse(r.s), i))))
+          : mode === "sem" ? `Sem ${i + 1}` : anMonthLabel(anAddMonths(r.s.slice(0, 7), i)));
+      const bCur = Array(nCur).fill(0), bPrev = Array(nCur).fill(0);
+      G.forEach((x) => {
+        if (inR(x, r.s, r.e)) { const i = idxOf(x.fecha, r.s); if (i >= 0 && i < nCur) bCur[i] += x.monto; }
+        if (inR(x, r.ps, r.pe)) { const i = idxOf(x.fecha, r.ps); if (i >= 0 && i < nCur) bPrev[i] += x.monto; }
+      });
+      const gasTotalFull = bCur.reduce((a, b) => a + b, 0);
+
+      // ---- Categorías
+      const cC = grp(G, r.s, r.ek), cP = grp(G, r.ps, r.pek);
+      const catNames = [...new Set([...Object.keys(cC), ...Object.keys(cP)])];
+      const cats = catNames.map((n) => ({ n, cur: cC[n] || 0, prev: cP[n] || 0, pct: anPct(cC[n] || 0, cP[n] || 0) })).sort((a, b) => b.cur - a.cur).slice(0, 8);
+      const maxCat = Math.max(1, ...cats.map((c) => c.cur));
+
+      // ---- Fijos vs variables (sobre ingresos)
+      const fijos = G.filter((x) => inR(x, r.s, r.ek) && x.tipo === "Fijo").reduce((a, x) => a + x.monto, 0);
+      const vars = gas - fijos;
+      const base = Math.max(ing, gas, 1);
+      const pFij = (fijos / base) * 100, pVar = (vars / base) * 100, pLib = Math.max(0, 100 - pFij - pVar);
+      const compromiso = ing > 0 ? (fijos / ing) * 100 : 0;
+
+      // ---- Fuentes de ingreso
+      const src = grp(I, r.s, r.ek);
+      const srcArr = Object.entries(src).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v);
+      const srcTot = srcArr.reduce((a, x) => a + x.v, 0);
+      const share = (n) => (srcTot > 0 ? ((src[n] || 0) / srcTot) * 100 : 0);
+      const pasivo = share("Alquiler Lavadoras"), honor = share("Honorarios Legales");
+      const palette = ["#34d399", "#38bdf8", "#fbbf24", "#a78bfa", "#fb7185", "#94a3b8"];
+
+      // ---- Proyección del mes real
+      const rmData = data[tm] || { categorias: {} };
+      const gMes = tot(G, `${tm}-01`, today), iMes = tot(I, `${tm}-01`, `${tm}-31`);
+      const dayN = +today.slice(8), dim = new Date(+tm.slice(0, 4), +tm.slice(5, 7), 0).getDate();
+      const proy = dayN > 0 ? (gMes / dayN) * dim : 0;
+      const topes = Object.values(rmData.categorias || {}).reduce((a, c) => a + Number(c.limite || 0), 0);
+      const maxProy = Math.max(1, proy, topes, iMes, gMes);
+
+      // ---- Proyectos
+      const last3 = [anAddMonths(tm, -2), anAddMonths(tm, -1), tm];
+      const proyectos = Object.entries(state.proyectos || {}).map(([id, p]) => {
+        const obj = Number(p.objetivo || 0), acu = Number(p.acumulado || 0);
+        const aporte = A.filter((a) => a.proy === id && a.monto > 0 && last3.includes(a.m)).reduce((s, a) => s + a.monto, 0) / 3;
+        let eta = "Sin aportes recientes";
+        if (acu >= obj && obj > 0) eta = "Meta alcanzada";
+        else if (aporte > 0) { const n = Math.ceil((obj - acu) / aporte); eta = `~ ${anMonthLabel(anAddMonths(tm, n), true)} (${n} ${n === 1 ? "mes" : "meses"})`; }
+        return { n: p.nombre || "Proyecto", obj, acu, pct: obj > 0 ? Math.min(100, (acu / obj) * 100) : 0, aporte, eta };
+      });
+
+      // ---- Para decidir
+      const ins = [];
+      cats.filter((c) => c.pct !== null && c.pct > 25 && c.cur - c.prev > 15).slice(0, 2).forEach((c) => ins.push({ t: "danger", x: `${c.n} subió ${c.pct.toFixed(0)}% (+${formatUSD(c.cur - c.prev)}) frente al periodo anterior.` }));
+      if (topes > 0 && proy > topes) ins.push({ t: "danger", x: `A este ritmo cerrarás ${anMonthLabel(tm, true)} con ${formatUSD(proy)} de gasto, ${formatUSD(proy - topes)} por encima de tus topes (${formatUSD(topes)}).` });
+      if (ing > 0) {
+        if (ahorro >= 20) ins.push({ t: "ok", x: `Ahorraste ${ahorro.toFixed(0)}% de tus ingresos${ahorro > ahorroP ? `, ${(ahorro - ahorroP).toFixed(0)} puntos más que el periodo anterior` : ""}.` });
+        else if (ahorro < 10) ins.push({ t: "warn", x: `Tu tasa de ahorro es ${ahorro.toFixed(0)}%. Una meta sana está sobre 20%.` });
+      } else ins.push({ t: "info", x: "No hay ingresos registrados en este periodo." });
+      if (compromiso > 60) ins.push({ t: "warn", x: `Tus gastos fijos comprometen ${compromiso.toFixed(0)}% de tus ingresos; queda poco margen de maniobra.` });
+      if (nCur >= 3 && gasTotalFull > 0) {
+        const mx = Math.max(...bCur), i = bCur.indexOf(mx);
+        if (mx / gasTotalFull > 0.4) ins.push({ t: "info", x: `${bLabels[i]} concentra ${((mx / gasTotalFull) * 100).toFixed(0)}% del gasto del periodo.` });
+      }
+      if (srcTot > 0 && honor > 80) ins.push({ t: "warn", x: `Dependes ${honor.toFixed(0)}% de honorarios. Tu ingreso pasivo (lavadoras) aporta ${pasivo.toFixed(0)}%.` });
+      else if (srcTot > 0 && pasivo > 0) ins.push({ t: "ok", x: `Tu ingreso pasivo (lavadoras) aporta ${pasivo.toFixed(0)}% de lo que entró.` });
+      const cercano = proyectos.filter((p) => p.pct < 100 && p.aporte > 0).sort((a, b) => b.pct - a.pct)[0];
+      if (cercano) ins.push({ t: "info", x: `${cercano.n}: ${cercano.pct.toFixed(0)}% de la meta. Con tu ritmo actual la alcanzas ${cercano.eta}.` });
+      const insTop = ins.slice(0, 6);
+
+      // ---- HTML
+      const insC = { danger: "bg-rose-500/10 border-rose-500/40 text-rose-200", warn: "bg-amber-500/10 border-amber-500/40 text-amber-200", ok: "bg-emerald-500/10 border-emerald-500/40 text-emerald-200", info: "bg-sky-500/10 border-sky-500/40 text-sky-200" };
+      const insI = { danger: "alert-triangle", warn: "alert-circle", ok: "check-circle-2", info: "info" };
+      const insHtml = insTop.map((i) => `<div class="flex gap-2 items-start p-3 rounded-xl border text-xs leading-snug ${insC[i.t]}"><i data-lucide="${insI[i.t]}" class="w-4 h-4 shrink-0 mt-0.5"></i><span>${escapeHtml(i.x)}</span></div>`).join("");
+
+      const catHtml = cats.length === 0 ? `<p class="text-xs text-slate-500">Sin gastos en este periodo.</p>` : cats.map((c) => {
+        const bad = c.pct !== null && c.pct > 25 && c.cur - c.prev > 15;
+        const good = c.pct !== null && c.pct < 0;
+        const col = bad ? "text-rose-400" : good ? "text-emerald-400" : "text-slate-400";
+        return `<div class="flex items-center gap-2 text-xs">
+          <span class="w-24 truncate text-slate-300">${escapeHtml(c.n)}</span>
+          <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full ${bad ? "bg-rose-400" : "bg-sky-400"}" style="width:${((c.cur / maxCat) * 100).toFixed(1)}%"></div></div>
+          <span class="w-16 text-right text-slate-200">${formatUSD(c.cur)}</span>
+          <span class="w-16 text-right font-semibold ${col}">${bad ? "⚠ " : ""}${anFmtPct(c.pct)}</span></div>`;
+      }).join("");
+
+      const srcHtml = srcArr.map((x, i) => `<div class="flex items-center justify-between text-xs"><span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-sm" style="background:${palette[i % palette.length]}"></span>${escapeHtml(x.n)}</span><span class="text-slate-200">${formatUSD(x.v)} · ${((x.v / srcTot) * 100).toFixed(0)}%</span></div>`).join("");
+
+      const proyHtml = proyectos.length === 0 ? `<p class="text-xs text-slate-500">Aún no tienes proyectos.</p>` : proyectos.map((p) => `
+        <div class="space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-200 font-medium truncate">${escapeHtml(p.n)}</span><span class="text-slate-400">${formatUSD(p.acu)} / ${formatUSD(p.obj)}</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${p.pct.toFixed(1)}%"></div></div>
+        <p class="text-[11px] text-slate-400">${p.pct.toFixed(0)}% · ${escapeHtml(p.eta)}${p.aporte > 0 ? ` · aporte medio ${formatUSD(p.aporte)}/mes` : ""}</p></div>`).join("");
+
+      const bar = (label, val, color) => `<div class="flex items-center gap-2 text-xs"><span class="w-20 text-slate-400">${label}</span><div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full ${color}" style="width:${Math.min(100, (val / maxProy) * 100).toFixed(1)}%"></div></div><span class="w-16 text-right text-slate-200">${formatUSD(val)}</span></div>`;
+
+      const label = `${anDayLabel(r.s)} - ${anDayLabel(r.e)} ${r.e.slice(0, 4)}`;
+      const plabel = `${anDayLabel(r.ps)} - ${anDayLabel(r.pe)} ${r.pe.slice(0, 4)}`;
+      document.getElementById("anRangoLabel").textContent = `${label} · vs ${plabel}${r.parcial ? " · hasta hoy" : ""}`;
+
+      document.getElementById("anBody").innerHTML = `
+        <div class="grid grid-cols-2 gap-2">${kpiHtml}</div>
+        ${r.parcial ? `<p class="text-[11px] text-slate-500 -mt-3">Periodo en curso: se compara hasta el mismo día del periodo anterior.</p>` : ""}
+        <div class="space-y-2"><h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Para decidir</h3>${insHtml}</div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos vs gastos · 6 meses</h3>
+          <div class="relative h-52"><canvas id="anC1"></canvas></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gasto por ${mode === "dia" ? "día" : mode === "sem" ? "semana" : "mes"} · periodo vs anterior</h3>
+          <div class="relative h-52"><canvas id="anC2"></canvas></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Categorías · cambio vs anterior</h3>${catHtml}</div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">A dónde se va tu ingreso</h3>
+          <div class="flex h-4 w-full rounded-full overflow-hidden bg-slate-800">
+            <div class="bg-violet-400" style="width:${pFij.toFixed(1)}%"></div><div class="bg-sky-400" style="width:${pVar.toFixed(1)}%"></div><div class="bg-emerald-400" style="width:${pLib.toFixed(1)}%"></div></div>
+          <div class="grid grid-cols-3 gap-1 text-[11px] text-slate-300">
+            <span><span class="inline-block w-2 h-2 rounded-sm bg-violet-400"></span> Fijos ${formatUSD(fijos)}</span>
+            <span><span class="inline-block w-2 h-2 rounded-sm bg-sky-400"></span> Variables ${formatUSD(vars)}</span>
+            <span><span class="inline-block w-2 h-2 rounded-sm bg-emerald-400"></span> Libre ${formatUSD(Math.max(0, bal))}</span></div>
+          <p class="text-[11px] text-slate-400">Los fijos comprometen ${compromiso.toFixed(0)}% de tus ingresos.</p></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Fuentes de ingreso</h3>
+          ${srcTot > 0 ? `<div class="flex items-center gap-4"><div class="relative w-32 h-32 shrink-0"><canvas id="anC3"></canvas></div><div class="flex-1 space-y-2">${srcHtml}</div></div>` : `<p class="text-xs text-slate-500">Sin ingresos en este periodo.</p>`}</div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Proyección de ${anMonthLabel(tm, true)}</h3>
+          ${bar("Gastado", gMes, "bg-amber-400")}${bar("Proyectado", proy, proy > topes && topes > 0 ? "bg-rose-400" : "bg-sky-400")}${topes > 0 ? bar("Topes", topes, "bg-violet-400") : ""}${bar("Ingresos", iMes, "bg-emerald-400")}
+          <p class="text-[11px] text-slate-500">Estimación lineal según el ritmo de gasto de los primeros ${dayN} días.</p></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Proyectos · avance y fecha estimada</h3>${proyHtml}</div>`;
+
+      const tick = "#94a3b8", grid = "rgba(148,163,184,0.12)";
+      const axes = { x: { grid: { display: false }, ticks: { color: tick, autoSkip: false, maxRotation: 0 } }, y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, callback: (v) => "$" + v } } };
+      const tip = { callbacks: { label: (c) => ` ${c.dataset.label}: ${formatUSD(c.parsed.y ?? c.parsed)}` } };
+      anChart("anC1", { type: "bar", data: { labels: mLabels, datasets: [{ label: "Ingresos", data: mIng, backgroundColor: "#34d399", borderRadius: 4, maxBarThickness: 18 }, { label: "Gastos", data: mGas, backgroundColor: "#fb923c", borderRadius: 4, maxBarThickness: 18 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: tip }, scales: axes } });
+      anChart("anC2", { type: "bar", data: { labels: bLabels, datasets: [{ label: "Periodo", data: bCur.map(round2), backgroundColor: "#38bdf8", borderRadius: 4, maxBarThickness: 22 }, { label: "Anterior", data: bPrev.map(round2), backgroundColor: "#64748b", borderRadius: 4, maxBarThickness: 22 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: tip }, scales: axes } });
+      if (srcTot > 0) anChart("anC3", { type: "doughnut", data: { labels: srcArr.map((x) => x.n), datasets: [{ data: srcArr.map((x) => round2(x.v)), backgroundColor: srcArr.map((_, i) => palette[i % palette.length]), borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.label}: ${formatUSD(c.parsed)}` } } } } });
+      if (window.lucide) lucide.createIcons();
+
+      anLast = {
+        r, label, plabel, parcial: r.parcial, mLabels, mIng, mGas, bLabels, bCur, bPrev, cats, srcArr, srcTot, fijos, vars, compromiso, proyectos, ins: insTop, proy, topes, gMes, iMes,
+        kpiRows: [
+          ["Ingresos", formatUSD(ing), formatUSD(ingP), anFmtPct(dIng)],
+          ["Gastos", formatUSD(gas), formatUSD(gasP), anFmtPct(dGas)],
+          ["Balance neto", formatUSD(bal), formatUSD(balP), `${dBal >= 0 ? "+" : "-"}${formatUSD(Math.abs(dBal))}`],
+          ["Tasa de ahorro", `${ahorro.toFixed(1)}%`, `${ahorroP.toFixed(1)}%`, `${dAh >= 0 ? "+" : ""}${dAh.toFixed(1)} pts`]
+        ],
+        ingresos: I.filter((x) => inR(x, r.s, r.ek)).sort((a, b) => a.fecha.localeCompare(b.fecha)),
+        gastos: G.filter((x) => inR(x, r.s, r.ek)).sort((a, b) => a.fecha.localeCompare(b.fecha))
+      };
+    }
+
+    // ---------- Exportar a Excel
+    window.anExportXlsx = () => {
+      const d = anLast;
+      if (!d) return showToast("Abre primero el análisis", true);
+      if (!window.XLSX) return showToast("No cargó la librería de Excel (revisa tu internet)", true);
+      const wb = XLSX.utils.book_new();
+      const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+      add("Resumen", [["Periodo", d.label], ["Comparado con", d.plabel], [], ["Indicador", "Actual", "Anterior", "Variación"], ...d.kpiRows, [], ["Gastos fijos", round2(d.fijos)], ["Gastos variables", round2(d.vars)], ["Fijos sobre ingresos %", round2(d.compromiso)], [], ["Para decidir"], ...d.ins.map((i) => [i.x])]);
+      add("Meses", [["Mes", "Ingresos", "Gastos", "Balance"], ...d.mLabels.map((m, i) => [m, d.mIng[i], d.mGas[i], round2(d.mIng[i] - d.mGas[i])])]);
+      add("Bloques", [["Bloque", "Periodo", "Anterior"], ...d.bLabels.map((b, i) => [b, round2(d.bCur[i]), round2(d.bPrev[i])])]);
+      add("Categorias", [["Categoría", "Actual", "Anterior", "Variación %"], ...d.cats.map((c) => [c.n, round2(c.cur), round2(c.prev), c.pct === null ? "nuevo" : round2(c.pct)])]);
+      add("Fuentes ingreso", [["Fuente", "Monto", "%"], ...d.srcArr.map((x) => [x.n, round2(x.v), d.srcTot ? round2((x.v / d.srcTot) * 100) : 0])]);
+      add("Proyectos", [["Proyecto", "Acumulado", "Objetivo", "Avance %", "Estimado"], ...d.proyectos.map((p) => [p.n, p.acu, p.obj, round2(p.pct), p.eta])]);
+      add("Ingresos", [["Fecha", "Categoría", "Monto", "Repositorio", "Descripción"], ...d.ingresos.map((x) => [x.fecha, x.cat, x.monto, x.repo, x.desc])]);
+      add("Gastos", [["Fecha", "Categoría", "Tipo", "Monto", "Proyecto", "Descripción"], ...d.gastos.map((x) => [x.fecha, x.cat, x.tipo, x.monto, x.proy, x.desc])]);
+      XLSX.writeFile(wb, `analisis_${d.r.s}_${d.r.e}.xlsx`);
+      showToast("Excel descargado");
+    };
+
+    // ---------- Exportar a PDF
+    window.anExportPdf = () => {
+      const d = anLast;
+      if (!d) return showToast("Abre primero el análisis", true);
+      const lib = window.jspdf;
+      if (!lib || !lib.jsPDF) return showToast("No cargó la librería de PDF (revisa tu internet)", true);
+      const doc = new lib.jsPDF({ unit: "pt", format: "a4" });
+      let y = 44;
+      const title = (t) => { if (y > 740) { doc.addPage(); y = 44; } doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(t, 40, y); y += 6; };
+      const table = (head, body) => { doc.autoTable({ startY: y + 4, head: [head], body, styles: { fontSize: 8.5, cellPadding: 4 }, headStyles: { fillColor: [15, 23, 42] }, margin: { left: 40, right: 40 } }); y = doc.lastAutoTable.finalY + 20; };
+      doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.text("Análisis financiero", 40, y);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+      y += 16; doc.text(`Periodo: ${d.label}${d.parcial ? " (hasta hoy)" : ""}`, 40, y);
+      y += 13; doc.text(`Comparado con: ${d.plabel}`, 40, y);
+      y += 13; doc.text(`Generado: ${new Date().toLocaleDateString("es")}`, 40, y);
+      y += 10;
+      table(["Indicador", "Actual", "Anterior", "Variación"], d.kpiRows);
+
+      title("Ingresos vs gastos (6 meses)");
+      const top = y + 14, hMax = 90, mx = Math.max(1, ...d.mIng, ...d.mGas), slot = 515 / d.mLabels.length;
+      d.mLabels.forEach((m, i) => {
+        const x = 40 + i * slot + slot / 2;
+        const h1 = (d.mIng[i] / mx) * hMax, h2 = (d.mGas[i] / mx) * hMax;
+        doc.setFillColor(52, 211, 153); doc.rect(x - 17, top + hMax - h1, 16, h1, "F");
+        doc.setFillColor(251, 146, 60); doc.rect(x + 1, top + hMax - h2, 16, h2, "F");
+        doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.text(m, x, top + hMax + 11, { align: "center" });
+      });
+      doc.setFillColor(52, 211, 153); doc.rect(40, top + hMax + 20, 8, 8, "F"); doc.text("Ingresos", 52, top + hMax + 27);
+      doc.setFillColor(251, 146, 60); doc.rect(110, top + hMax + 20, 8, 8, "F"); doc.text("Gastos", 122, top + hMax + 27);
+      y = top + hMax + 48;
+
+      title("Gasto por bloque: periodo vs anterior");
+      table(["Bloque", "Periodo", "Anterior"], d.bLabels.map((b, i) => [b, formatUSD(d.bCur[i]), formatUSD(d.bPrev[i])]));
+      title("Categorías de gasto");
+      table(["Categoría", "Actual", "Anterior", "Variación"], d.cats.map((c) => [c.n, formatUSD(c.cur), formatUSD(c.prev), anFmtPct(c.pct)]));
+      title("Gastos fijos vs variables");
+      table(["Concepto", "Monto"], [["Fijos", formatUSD(d.fijos)], ["Variables", formatUSD(d.vars)], ["Fijos sobre ingresos", `${d.compromiso.toFixed(1)}%`]]);
+      title("Fuentes de ingreso");
+      table(["Fuente", "Monto", "%"], d.srcArr.map((x) => [x.n, formatUSD(x.v), `${d.srcTot ? ((x.v / d.srcTot) * 100).toFixed(1) : 0}%`]));
+      title("Proyectos");
+      table(["Proyecto", "Acumulado", "Objetivo", "Avance", "Estimado"], d.proyectos.map((p) => [p.n, formatUSD(p.acu), formatUSD(p.obj), `${p.pct.toFixed(0)}%`, p.eta]));
+      title("Para decidir");
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+      d.ins.forEach((i) => { const lines = doc.splitTextToSize(`- ${i.x}`, 510); if (y + lines.length * 12 > 800) { doc.addPage(); y = 44; } doc.text(lines, 40, y + 8); y += lines.length * 12 + 4; });
+      doc.save(`analisis_${d.r.s}_${d.r.e}.pdf`);
+      showToast("PDF descargado");
+    };
+
+    // ==================== SINCRONIZACIÓN CON LAVARÁPIDO (Firestore) ====================
+    // Toma el "Total para Lavarápido" de la app de lavadoras, lo convierte a USD y lo
+    // registra como ingreso mensual en el repositorio "Lavadoras". Se actualiza solo.
+    const LAV_FIREBASE = {
+      apiKey: "AIzaSyB1LQOkCw3F5kVOlfRRroX0l4xk-c6_hbs",
+      authDomain: "lavarapido-34317.firebaseapp.com",
+      projectId: "lavarapido-34317",
+      storageBucket: "lavarapido-34317.firebasestorage.app",
+      messagingSenderId: "353611034453",
+      appId: "1:353611034453:web:4dbc21a04d8f338fc8c9dc"
+    };
+    const LAV_DEFAULT = { activo: true, tasa: 4300, mantenimiento: 210000, desde: "" };
+    const LAV_BANNER_KEY = "lavBanner_v1";
+    let lavCfg = null, lavUnsubs = [], lavPedidos = [], lavRepuestos = [], lavReady = { p: false, r: false };
+    let lavTimer = null, lavBusy = false, lavStatusText = "Sin iniciar", lavStatusErr = false, lavLastInfo = "";
+
+    function lavStop() {
+      lavUnsubs.forEach((u) => { try { u(); } catch (e) { /* app ya cerrada */ } });
+      lavUnsubs = []; lavReady = { p: false, r: false }; clearTimeout(lavTimer);
+    }
+
+    function lavSetStatus(text, isErr) {
+      lavStatusText = text; lavStatusErr = !!isErr;
+      const el = document.getElementById("lavStatus");
+      if (el) { el.textContent = text; el.className = `text-[11px] ${isErr ? "text-rose-300" : "text-slate-400"}`; }
+    }
+
+    async function lavStart() {
+      lavStop();
+      try {
+        const cfgRef = ref(db, "presupuesto_pareja/config/lavadoras");
+        const snap = await get(cfgRef);
+        lavCfg = { ...LAV_DEFAULT, ...(snap.val() || {}) };
+        if (!lavCfg.desde) lavCfg.desde = anYmd(new Date()).slice(0, 7);
+        if (!snap.exists()) await set(cfgRef, lavCfg);
+        renderLavCard();
+        if (!lavCfg.activo) { lavSetStatus("Sincronización desactivada"); return; }
+        const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+        const app = getApps().find((a) => a.name === "lavarapido") || initializeApp(LAV_FIREBASE, "lavarapido");
+        const fdb = fs.getFirestore(app);
+        const onErr = (e) => lavSetStatus("No se pudo leer Lavarápido: " + e.message + " (revisa las reglas de Firestore)", true);
+        lavUnsubs.push(fs.onSnapshot(fs.collection(fdb, "pedidos"), (s) => { lavPedidos = s.docs.map((x) => ({ id: x.id, ...x.data() })); lavReady.p = true; lavSchedule(); }, onErr));
+        lavUnsubs.push(fs.onSnapshot(fs.collection(fdb, "gastos_repuestos"), (s) => { lavRepuestos = s.docs.map((x) => ({ id: x.id, ...x.data() })); lavReady.r = true; lavSchedule(); }, onErr));
+        lavSetStatus("Conectado a Lavarápido. Esperando datos...");
+      } catch (err) {
+        console.error("Lavarápido:", err);
+        lavSetStatus("No se pudo conectar a Lavarápido: " + err.message, true);
+      }
+    }
+
+    function lavSchedule() { clearTimeout(lavTimer); lavTimer = setTimeout(() => lavSync(), 1500); }
+
+    function lavMonth(f) {
+      if (!f) return "";
+      if (typeof f === "string") return f.slice(0, 7);
+      if (f.toDate) return anYmd(f.toDate()).slice(0, 7);
+      return "";
+    }
+
+    // Misma fórmula que la pestaña Finanzas de Lavarápido (mes específico)
+    function lavNeto(m) {
+      let dinero = 0, rO = 0, rL = 0;
+      lavPedidos.forEach((p) => {
+        if (p.estatus === "cancelado" || !p.montoPagado) return;
+        const f = p.fechaPago || p.fechaRetiro || p.fechaEntrega;
+        if (lavMonth(f) === m) dinero += parseFloat(p.montoPagado) || 0;
+      });
+      lavRepuestos.forEach((r) => {
+        if (lavMonth(r.fecha) !== m) return;
+        const c = parseFloat(r.costo) || 0;
+        if (r.pagadoPor === "operador") rO += c; else if (r.pagadoPor === "lavarapido") rL += c;
+      });
+      const mant = Number(lavCfg.mantenimiento) || 0;
+      const baseCalc = dinero - mant - rO - rL;
+      return { dinero, mant, rO, rL, base: baseCalc, neto: baseCalc / 2 + rL };
+    }
+
+    async function lavRepoDelta(id, delta) {
+      if (!delta) return;
+      if (state.repositorios[id] && !repoHasStoredSaldo(id)) return; // repositorio antiguo: su saldo ya se deriva de los movimientos
+      await update(ref(db, `presupuesto_pareja/repositorios_globales/${id}`), { saldo: increment(round2(delta)) });
+    }
+
+    async function lavSync() {
+      if (lavBusy || !db || !lavCfg || !lavCfg.activo || !(lavReady.p && lavReady.r)) return;
+      if (!reposLoadedOnce) { lavSchedule(); return; }
+      lavBusy = true;
+      try {
+        const tasa = Number(lavCfg.tasa) > 0 ? Number(lavCfg.tasa) : 1;
+        const today = anYmd(new Date()), tm = today.slice(0, 7);
+        let repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
+        if (!repoId) {
+          repoId = "lavadoras";
+          await runTransaction(ref(db, `presupuesto_pareja/repositorios_globales/${repoId}`), (cur) => (cur === null ? { nombre: "Lavadoras", creado: today, saldo: 0 } : undefined));
+        }
+        const repoNombre = (state.repositorios[repoId] && state.repositorios[repoId].nombre) || "Lavadoras";
+        const cambios = [];
+        for (let m = lavCfg.desde; m <= tm; m = anAddMonths(m, 1)) {
+          const c = lavNeto(m);
+          const neto = Math.max(0, round2(c.neto / tasa));
+          const r = ref(db, `presupuesto_pareja/${m}/ingresos/lavarapido_sync`);
+          const snap = await get(r);
+          const cur0 = snap.val();
+          if (!cur0 && neto <= 0) continue;
+          if (cur0 && Math.abs(Number(cur0.monto || 0) - neto) < 0.005) continue;
+          let prev = 0;
+          const res = await runTransaction(r, (cur) => {
+            prev = cur ? Number(cur.monto || 0) : 0;
+            if (cur && Math.abs(prev - neto) < 0.005) return undefined;
+            try { localStorage.setItem(`lavSeen_${m}`, String(neto)); } catch (e) { /* sin almacenamiento */ }
+            return {
+              fecha: m === tm ? today : anYmd(new Date(+m.slice(0, 4), +m.slice(5, 7), 0)),
+              categoria: "Alquiler Lavadoras", monto: neto, usuario: "Compartido",
+              desc: `Neto Lavarápido ${anMonthLabel(m, true)} (${Math.round(c.neto).toLocaleString("es")} / ${tasa})`,
+              repositorioId: repoId, repositorioNombre: repoNombre, origen: "lavarapido_sync",
+              netoLocal: Math.round(c.neto), tasa
+            };
+          });
+          if (res.committed) {
+            await lavRepoDelta(repoId, neto - prev);
+            cambios.push({ m, prev, neto });
+          }
+        }
+        anCache = {};
+        const cm = lavNeto(tm);
+        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · ${anMonthLabel(tm, true)}: ${formatUSD(Math.max(0, cm.neto / tasa))}`;
+        lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos`);
+        cambios.forEach((c) => lavAnnounce({ ...c, repoNombre }));
+        renderLavCard();
+        anAutoRefresh();
+      } catch (err) {
+        console.error("Sincronización Lavarápido:", err);
+        lavSetStatus("Error al sincronizar: " + err.message, true);
+      } finally {
+        lavBusy = false;
+      }
+    }
+
+    function lavAnnounce(c) {
+      const delta = round2(c.neto - c.prev);
+      const txt = `Lavadoras · ${anMonthLabel(c.m, true)}: neto ${formatUSD(c.neto)} (${delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(delta))})`;
+      try { localStorage.setItem(LAV_BANNER_KEY, JSON.stringify({ txt, ts: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+      lavRenderBanner();
+      showToast(txt);
+      try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Lavadoras actualizado", { body: txt }); } catch (e) { /* notificación no disponible */ }
+      if (!c.remote && delta > 0) notifyPartner("ingreso", { monto: delta, categoria: "Alquiler Lavadoras", usuario: "Compartido", repo: c.repoNombre, desc: `Neto Lavarápido actualizado: total del mes ${formatUSD(c.neto)}` });
+    }
+
+    // Avisa en el otro celular cuando el ingreso sincronizado cambia
+    function lavWatch() {
+      const i = state.ingresos && state.ingresos.lavarapido_sync;
+      if (!i) return;
+      const k = `lavSeen_${currentPeriod}`, cur = String(round2(i.monto));
+      let seen = null;
+      try { seen = localStorage.getItem(k); } catch (e) { /* sin almacenamiento */ }
+      if (seen === cur) return;
+      try { localStorage.setItem(k, cur); } catch (e) { /* sin almacenamiento */ }
+      if (seen === null) return;
+      lavAnnounce({ m: currentPeriod, prev: Number(seen) || 0, neto: Number(cur), remote: true });
+    }
+
+    function lavRenderBanner() {
+      const box = document.getElementById("lavAlertPanel");
+      if (!box) return;
+      let b = null;
+      try { b = JSON.parse(localStorage.getItem(LAV_BANNER_KEY) || "null"); } catch (e) { b = null; }
+      if (!b) { box.className = "hidden"; box.innerHTML = ""; return; }
+      box.className = "";
+      box.innerHTML = `<div class="flex items-start gap-2 rounded-2xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-200">
+        <i data-lucide="washing-machine" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <span class="flex-1">${escapeHtml(b.txt)}</span>
+        <button type="button" onclick="lavDismiss()" class="text-sky-300 hover:text-white p-0.5" title="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>`;
+      if (window.lucide) lucide.createIcons();
+    }
+    window.lavDismiss = () => { try { localStorage.removeItem(LAV_BANNER_KEY); } catch (e) { /* sin almacenamiento */ } lavRenderBanner(); };
+
+    function renderLavCard() {
+      const box = document.getElementById("lavCard");
+      if (!box) return;
+      const c = lavCfg || { ...LAV_DEFAULT, desde: anYmd(new Date()).slice(0, 7) };
+      const notif = ("Notification" in window) ? Notification.permission : "denied";
+      box.innerHTML = `
+        <div class="flex items-center gap-2"><i data-lucide="washing-machine" class="w-5 h-5 text-sky-400"></i>
+          <div><h3 class="text-sm font-bold text-white">Conexión con Lavarápido</h3>
+          <p class="text-[11px] text-slate-400">Trae el neto de Lavarápido al repositorio "Lavadoras" como ingreso mensual.</p></div></div>
+        <p id="lavStatus" class="text-[11px] ${lavStatusErr ? "text-rose-300" : "text-slate-400"}">${escapeHtml(lavStatusText)}</p>
+        ${lavLastInfo ? `<p class="text-[11px] text-sky-300">${escapeHtml(lavLastInfo)}</p>` : ""}
+        <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" id="lavActivo" class="accent-emerald-500 w-4 h-4" ${c.activo ? "checked" : ""} /> Sincronización activa</label>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400">Tasa (pesos por 1 USD)</label>
+            <input type="number" step="any" min="0.0001" id="lavTasa" value="${c.tasa}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
+          <div><label class="text-[11px] text-slate-400">Mantenimiento mensual (pesos)</label>
+            <input type="number" step="any" min="0" id="lavMant" value="${c.mantenimiento}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
+          <div class="col-span-2"><label class="text-[11px] text-slate-400">Sincronizar desde el mes</label>
+            <input type="month" id="lavDesde" value="${c.desde}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div></div>
+        <p class="text-[11px] text-slate-500">Si Lavarápido ya trabaja en dólares, usa tasa 1. Los meses anteriores al elegido no se registran.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="lavSave()" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar y sincronizar</button>
+          <button type="button" onclick="lavNotifPermission()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">${notif === "granted" ? "Avisos del teléfono activos" : "Activar avisos del teléfono"}</button></div>`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.lavSave = async () => {
+      if (!ensureDb()) return;
+      const tasa = Number(document.getElementById("lavTasa").value);
+      const mant = Number(document.getElementById("lavMant").value);
+      const desde = document.getElementById("lavDesde").value;
+      if (!(tasa > 0)) return showToast("La tasa debe ser mayor que cero", true);
+      if (!(mant >= 0)) return showToast("El mantenimiento no puede ser negativo", true);
+      if (!/^\d{4}-\d{2}$/.test(desde)) return showToast("Elige el mes de inicio", true);
+      const next = { activo: document.getElementById("lavActivo").checked, tasa, mantenimiento: mant, desde };
+      await set(ref(db, "presupuesto_pareja/config/lavadoras"), next);
+      showToast("Conexión con Lavarápido guardada");
+      await lavStart();
+    };
+
+    window.lavNotifPermission = async () => {
+      if (!("Notification" in window)) return showToast("Este navegador no permite avisos", true);
+      try { await Notification.requestPermission(); } catch (e) { /* permiso no disponible */ }
+      renderLavCard();
+    };
   </script>
 </body>
 </html>
