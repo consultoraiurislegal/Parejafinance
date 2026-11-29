@@ -67,6 +67,7 @@
 
     <!-- VISTA 1: DASHBOARD EJECUTIVO -->
     <section id="view-dashboard" class="space-y-6">
+      <div id="alertasPanel" class="hidden"></div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ejecución Presupuestaria</span>
@@ -978,7 +979,7 @@
 
   <!-- MODAL CONFIGURACIÓN FIREBASE -->
   <div id="firebaseModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
           <i data-lucide="database" class="w-5 h-5 text-emerald-400"></i> Conexión Firebase Realtime
@@ -1010,6 +1011,25 @@
         </button>
         <button id="btnResetFirebase" class="px-3 py-2.5 rounded-xl bg-slate-800 text-amber-300 text-xs">
           Restaurar Default
+        </button>
+      </div>
+
+      <div class="border-t border-slate-800 pt-4 space-y-3">
+        <h4 class="text-sm font-bold text-sky-400">🔔 Avisar a mi pareja</h4>
+        <p class="text-xs text-slate-400">Cada vez que registres un gasto o un ingreso, a tu pareja le llega una notificación al celular. Usa la app gratuita <strong>ntfy</strong>.</p>
+        <div class="grid grid-cols-2 gap-2 items-center">
+          <select id="notifYo" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white">
+            <option value="">¿Quién eres?</option>
+            <option value="Charles">Charles</option>
+            <option value="Mariana">Mariana</option>
+          </select>
+          <label class="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" id="notifActivo" class="w-4 h-4" /> Activado en este celular
+          </label>
+        </div>
+        <div id="notifInfo" class="text-[11px] text-slate-400 space-y-1.5"></div>
+        <button type="button" id="btnNotifTest" class="w-full py-2.5 rounded-xl bg-slate-800 text-sky-300 text-xs font-semibold">
+          Enviar prueba a mi pareja
         </button>
       </div>
     </div>
@@ -1664,6 +1684,7 @@
         reposLoadedOnce = true;
         migrateRepoSaldosIfNeeded();
         renderTransferSelects();
+        renderAlertas();
         renderRepositorioSelects();
         renderRepositorios();
         renderIngresosList();
@@ -1681,6 +1702,346 @@
         console.error("Error leyendo repositorios:", error);
       });
     }
+
+    // ==================== NOTIFICACIONES A LA PAREJA (ntfy.sh) ====================
+    // Cada celular tiene un "tema" propio en ntfy. Al registrar un gasto/ingreso, este celular
+    // publica un aviso en el tema de la pareja. El prefijo secreto se crea una vez y se guarda en Firebase.
+    const NTFY_SERVER = "https://ntfy.sh";
+    const NTFY_LOCAL_KEY = "notifPareja_v1";
+    let ntfyBaseCache = null;
+
+    function getNotifConfig() {
+      try {
+        return { yo: "", activo: false, ...JSON.parse(localStorage.getItem(NTFY_LOCAL_KEY) || "{}") };
+      } catch (e) { return { yo: "", activo: false }; }
+    }
+
+    function setNotifConfig(cfg) {
+      try { localStorage.setItem(NTFY_LOCAL_KEY, JSON.stringify(cfg)); } catch (e) { /* sin almacenamiento local */ }
+    }
+
+    function getPartnerName(yo) {
+      return yo === "Charles" ? "Mariana" : yo === "Mariana" ? "Charles" : "";
+    }
+
+    function ntfyTopicFor(base, name) {
+      return `${base}-${String(name).toLowerCase()}`;
+    }
+
+    async function ensureNtfyBase() {
+      if (ntfyBaseCache) return ntfyBaseCache;
+      if (!db) return null;
+      const baseRef = ref(db, "presupuesto_pareja/config/ntfyBase");
+      const snap = await get(baseRef);
+      let base = snap.val();
+      if (!base) {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        const candidate = "finanzas-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        const res = await runTransaction(baseRef, (cur) => (cur === null ? candidate : undefined));
+        base = res.snapshot.val() || candidate;
+      }
+      ntfyBaseCache = base;
+      return base;
+    }
+
+    async function sendNtfy(topic, title, message, tags) {
+      const res = await fetch(`${NTFY_SERVER}/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, title, message, tags: tags || ["moneybag"], priority: 3 })
+      });
+      if (!res.ok) throw new Error(`ntfy respondió ${res.status}`);
+    }
+
+    // Se llama sin await: nunca retrasa ni rompe el registro del movimiento.
+    async function notifyPartner(kind, data) {
+      try {
+        const cfg = getNotifConfig();
+        if (!cfg.activo || !cfg.yo) return;
+        const partner = getPartnerName(cfg.yo);
+        if (!partner) return;
+        const base = await ensureNtfyBase();
+        if (!base) return;
+
+        const esGasto = kind === "gasto";
+        const title = `${esGasto ? "Gasto" : "Ingreso"} registrado por ${cfg.yo}`;
+        let msg = `${formatUSD(data.monto)}${data.categoria ? " • " + data.categoria : ""}`;
+        if (data.repo) msg += ` • ${data.repo}`;
+        if (data.usuario && data.usuario !== cfg.yo) msg += ` • a nombre de ${data.usuario}`;
+        if (data.desc) msg += `\n${String(data.desc).slice(0, 80)}`;
+        await sendNtfy(ntfyTopicFor(base, partner), title, msg, [esGasto ? "money_with_wings" : "moneybag"]);
+      } catch (err) {
+        console.error("No se pudo enviar la notificación a la pareja:", err);
+      }
+    }
+
+    async function renderNotifSettings() {
+      const cfg = getNotifConfig();
+      const selYo = document.getElementById("notifYo");
+      const chk = document.getElementById("notifActivo");
+      const info = document.getElementById("notifInfo");
+      if (!selYo || !chk || !info) return;
+      selYo.value = cfg.yo || "";
+      chk.checked = !!cfg.activo;
+
+      if (!cfg.yo) {
+        info.innerHTML = `<p>Elige quién eres para ver tu tema de notificaciones.</p>`;
+        return;
+      }
+      info.innerHTML = `<p>Preparando temas…</p>`;
+      try {
+        const base = await ensureNtfyBase();
+        if (!base) { info.innerHTML = `<p class="text-rose-300">Conéctate a Firebase para generar los temas.</p>`; return; }
+        const mine = ntfyTopicFor(base, cfg.yo);
+        const theirs = ntfyTopicFor(base, getPartnerName(cfg.yo));
+        info.innerHTML = `
+          <p>1. Instala la app gratuita <strong>ntfy</strong> (Android o iPhone).</p>
+          <p>2. Cada persona se suscribe a <strong>su propio</strong> tema:</p>
+          <p>Tu tema: <code class="text-sky-300 break-all select-all">${escapeHtml(mine)}</code>
+            <button type="button" onclick="copyNotifTopic('${escapeHtml(mine)}')" class="ml-1 underline text-slate-300">copiar</button></p>
+          <p>Tema de tu pareja: <code class="text-sky-300 break-all select-all">${escapeHtml(theirs)}</code>
+            <button type="button" onclick="copyNotifTopic('${escapeHtml(theirs)}')" class="ml-1 underline text-slate-300">copiar</button></p>
+          <p class="text-amber-300/80">Quien conozca un tema puede leer esos avisos. No lo compartas.</p>`;
+      } catch (err) {
+        console.error(err);
+        info.innerHTML = `<p class="text-rose-300">No se pudieron leer los temas. Revisa las Reglas de Firebase para presupuesto_pareja/config.</p>`;
+      }
+    }
+
+    window.copyNotifTopic = async (topic) => {
+      try {
+        await navigator.clipboard.writeText(topic);
+        showToast("Tema copiado");
+      } catch (e) {
+        showToast("No se pudo copiar; mantén presionado el texto para copiarlo", true);
+      }
+    };
+
+    // ==================== ALERTAS AUTOMÁTICAS (reglas, sin IA) ====================
+    const ALERTS_HIDDEN_KEY = "alertasOcultas_v1";
+    let prevSpendByName = {};
+    let prevSpendPeriod = null;
+    let prevSpendLoading = false;
+    let alertsExpanded = false;
+    let alertsSeen = new Set();
+    let alertsPrimed = false;
+    let alertsSeenPeriod = null;
+
+    function getHiddenAlerts() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ALERTS_HIDDEN_KEY) || "{}");
+        return Array.isArray(raw[currentPeriod]) ? raw[currentPeriod] : [];
+      } catch (e) { return []; }
+    }
+
+    function setHiddenAlerts(list) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ALERTS_HIDDEN_KEY) || "{}");
+        raw[currentPeriod] = list;
+        localStorage.setItem(ALERTS_HIDDEN_KEY, JSON.stringify(raw));
+      } catch (e) { /* sin almacenamiento local: se ignora */ }
+    }
+
+    function getPreviousPeriod(period) {
+      const [y, m] = period.split("-").map(Number);
+      const d = new Date(y, m - 2, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    // Carga una sola vez por período el gasto total por categoría del mes anterior (para comparar).
+    async function loadPrevPeriodSpend() {
+      if (!db || prevSpendLoading || prevSpendPeriod === currentPeriod) return;
+      prevSpendLoading = true;
+      const periodAsked = currentPeriod;
+      const map = {};
+      try {
+        const snap = await get(ref(db, `presupuesto_pareja/${getPreviousPeriod(periodAsked)}/gastos`));
+        Object.values(snap.val() || {}).forEach((g) => {
+          const k = String(g.categoriaNombre || "").trim().toLowerCase();
+          if (!k) return;
+          map[k] = (map[k] || 0) + Number(g.monto || 0);
+        });
+      } catch (err) {
+        console.error("Error leyendo el mes anterior para alertas:", err);
+      }
+      prevSpendByName = map;
+      prevSpendPeriod = periodAsked;
+      prevSpendLoading = false;
+      if (periodAsked === currentPeriod) renderAlertas();
+    }
+
+    function computeAlertas() {
+      const alerts = [];
+      const cats = Object.entries(state.categorias);
+      const gastos = Object.values(state.gastos);
+      const ingresos = Object.values(state.ingresos);
+
+      const gastoPorCat = {};
+      gastos.forEach((g) => {
+        gastoPorCat[g.categoriaId] = (gastoPorCat[g.categoriaId] || 0) + Number(g.monto || 0);
+      });
+
+      const totalPresupuestado = cats.reduce((a, [, c]) => a + Number(c.limite || 0), 0);
+      const totalEjecutado = gastos.reduce((a, g) => a + Number(g.monto || 0), 0);
+      const totalIngresos = ingresos.reduce((a, i) => a + Number(i.monto || 0), 0);
+
+      const [year, month] = currentPeriod.split("-").map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const now = new Date();
+      const isCurrentMonth = now.getFullYear() === year && (now.getMonth() + 1) === month;
+      const currentDay = isCurrentMonth ? now.getDate() : daysInMonth;
+      const linearRatio = currentDay / daysInMonth;
+      const refDate = `${currentPeriod}-${String(currentDay).padStart(2, "0")}`;
+
+      // 1) Por categoría: exceso, cerca del tope, proyección y comparación con el mes anterior
+      cats.forEach(([id, c]) => {
+        const nombre = c.nombre || "Categoría";
+        const limite = Number(c.limite || 0);
+        const gastado = gastoPorCat[id] || 0;
+        const esFijo = c.tipo === "Gasto Fijo";
+        const pct = limite > 0 ? (gastado / limite) * 100 : 0;
+
+        if (limite > 0) {
+          if (gastado > limite + 0.005) {
+            alerts.push({ key: `cat-exceso-${id}`, level: "danger", text: `${nombre}: te pasaste del tope por ${formatUSD(gastado - limite)} (${formatUSD(gastado)} de ${formatUSD(limite)}).` });
+          } else if (!esFijo && pct >= 80) {
+            alerts.push({ key: `cat-80-${id}`, level: "warning", text: `${nombre}: llevas ${pct.toFixed(0)}% del tope y te quedan ${formatUSD(limite - gastado)}.` });
+          } else if (!esFijo && isCurrentMonth && currentDay >= 5 && gastado > 0) {
+            const proyectado = (gastado / currentDay) * daysInMonth;
+            if (proyectado > limite * 1.05) {
+              alerts.push({ key: `cat-proy-${id}`, level: "warning", text: `${nombre}: al ritmo actual cerrarás el mes en ~${formatUSD(proyectado)} y el tope es ${formatUSD(limite)}.` });
+            }
+          }
+        }
+
+        const prev = prevSpendByName[String(nombre).trim().toLowerCase()];
+        if (!esFijo && prevSpendPeriod === currentPeriod && prev > 0 && gastado > prev * 1.2 && gastado - prev >= 10) {
+          alerts.push({ key: `cat-prev-${id}`, level: "warning", text: `${nombre}: ya gastaste ${formatUSD(gastado)}, más que todo el mes pasado (${formatUSD(prev)}).` });
+        }
+      });
+
+      // 2) Ritmo global del mes (mismo cálculo ponderado del tablero)
+      if (isCurrentMonth && totalPresupuestado > 0 && currentDay >= 3) {
+        let esperado = 0;
+        cats.forEach(([, c]) => {
+          const limite = Number(c.limite || 0);
+          if (c.tipo === "Gasto Fijo" && c.fechaEjecucion) {
+            if (refDate >= c.fechaEjecucion) esperado += limite;
+          } else {
+            esperado += limite * linearRatio;
+          }
+        });
+        const pctReal = (totalEjecutado / totalPresupuestado) * 100;
+        const pctEsperado = (esperado / totalPresupuestado) * 100;
+        const diff = pctReal - pctEsperado;
+        if (diff > 10) {
+          alerts.push({
+            key: "ritmo-global",
+            level: diff > 25 ? "danger" : "warning",
+            text: `Gastas más rápido de lo esperado: ${pctReal.toFixed(0)}% del presupuesto ejecutado vs ${pctEsperado.toFixed(0)}% esperado al día ${currentDay}.`
+          });
+        }
+      }
+
+      // 3) Gastos mayores que ingresos del mes
+      if (totalIngresos > 0 && totalEjecutado > totalIngresos + 0.005) {
+        alerts.push({ key: "gasto-mayor-ingreso", level: "warning", text: `Este mes has gastado ${formatUSD(totalEjecutado)} y solo has ingresado ${formatUSD(totalIngresos)}.` });
+      }
+
+      // 4) Repositorios en negativo
+      Object.entries(state.repositorios).forEach(([id, r]) => {
+        if (!repoHasStoredSaldo(id)) return;
+        const saldo = getRepoSaldo(id);
+        if (saldo < -0.005) {
+          alerts.push({ key: `repo-neg-${id}`, level: "danger", text: `${r.nombre} está en negativo (${formatUSD(saldo)}). Revisa si falta registrar un ingreso o una transferencia.` });
+        }
+      });
+
+      const order = { danger: 0, warning: 1, info: 2 };
+      return alerts.sort((a, b) => order[a.level] - order[b.level]);
+    }
+
+    function renderAlertas() {
+      const panel = document.getElementById("alertasPanel");
+      if (!panel) return;
+      try {
+        if (!periodLoadedOnce) return;
+        loadPrevPeriodSpend();
+
+        const hidden = getHiddenAlerts();
+        const visible = computeAlertas().filter((a) => !hidden.includes(a.key));
+
+        // Aviso emergente solo para alertas NUEVAS (no al abrir la app ni al cambiar de mes)
+        if (alertsSeenPeriod !== currentPeriod) {
+          alertsSeen = new Set();
+          alertsPrimed = false;
+          alertsSeenPeriod = currentPeriod;
+        }
+        const fresh = visible.filter((a) => !alertsSeen.has(a.key));
+        visible.forEach((a) => alertsSeen.add(a.key));
+        if (!alertsPrimed) {
+          if (prevSpendPeriod === currentPeriod) alertsPrimed = true;
+        } else {
+          const toToast = fresh.find((a) => a.level === "danger") || fresh.find((a) => a.level === "warning");
+          if (toToast) showToast(`${toToast.level === "danger" ? "🚨" : "⚠️"} ${toToast.text}`, toToast.level === "danger");
+        }
+
+        if (visible.length === 0 && hidden.length === 0) {
+          panel.classList.add("hidden");
+          panel.innerHTML = "";
+          return;
+        }
+
+        const LIMIT = 4;
+        const shown = alertsExpanded ? visible : visible.slice(0, LIMIT);
+        const styles = {
+          danger: "border-rose-500/40 bg-rose-500/10 text-rose-200",
+          warning: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+          info: "border-sky-500/40 bg-sky-500/10 text-sky-200"
+        };
+        const icons = { danger: "🚨", warning: "⚠️", info: "ℹ️" };
+
+        panel.classList.remove("hidden");
+        panel.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Alertas (${visible.length})</h3>
+              ${hidden.length ? `<button type="button" onclick="restoreHiddenAlerts()" class="text-[11px] text-slate-500 underline">Mostrar ocultas (${hidden.length})</button>` : ""}
+            </div>
+            ${visible.length === 0
+              ? `<p class="text-xs text-emerald-400">Todo en orden por ahora ✅</p>`
+              : shown.map((a) => `
+                <div class="flex items-start gap-2 border rounded-xl px-3 py-2 text-xs ${styles[a.level]}">
+                  <span class="shrink-0">${icons[a.level]}</span>
+                  <p class="flex-1 leading-snug">${escapeHtml(a.text)}</p>
+                  <button type="button" onclick="hideAlerta('${a.key}')" title="Ocultar este mes" class="shrink-0 text-slate-400 hover:text-white px-1">✕</button>
+                </div>`).join("")}
+            ${visible.length > LIMIT
+              ? `<button type="button" onclick="toggleAlertsExpanded()" class="w-full text-[11px] text-sky-400 pt-1">${alertsExpanded ? "Ver menos" : `Ver ${visible.length - LIMIT} más`}</button>`
+              : ""}
+          </div>`;
+      } catch (err) {
+        console.error("Error en alertas:", err);
+      }
+    }
+
+    window.hideAlerta = (key) => {
+      const hidden = getHiddenAlerts();
+      if (!hidden.includes(key)) hidden.push(key);
+      setHiddenAlerts(hidden);
+      renderAlertas();
+    };
+
+    window.restoreHiddenAlerts = () => {
+      setHiddenAlerts([]);
+      renderAlertas();
+    };
+
+    window.toggleAlertsExpanded = () => {
+      alertsExpanded = !alertsExpanded;
+      renderAlertas();
+    };
 
     // ==================== TRANSFERENCIAS ENTRE REPOSITORIOS ====================
     function subscribeToTransferencias() {
@@ -1764,6 +2125,7 @@
     // ==================== RENDERIZADO INTEGRAL ====================
     function renderAll() {
       renderDashboardKPIs();
+      renderAlertas();
       renderCategoryCards();
       renderCharts();
       renderHistorial();
@@ -2667,6 +3029,40 @@
         modal.classList.remove("hidden");
       };
       document.getElementById("btnOpenFirebaseModal").addEventListener("click", openModal);
+
+      document.getElementById("btnOpenFirebaseModal").addEventListener("click", renderNotifSettings);
+      const saveNotifFromUI = () => {
+        const yo = document.getElementById("notifYo").value;
+        let activo = document.getElementById("notifActivo").checked;
+        if (activo && !yo) {
+          activo = false;
+          document.getElementById("notifActivo").checked = false;
+          showToast("Primero elige quién eres", true);
+        }
+        setNotifConfig({ yo, activo });
+        renderNotifSettings();
+      };
+      document.getElementById("notifYo").addEventListener("change", saveNotifFromUI);
+      document.getElementById("notifActivo").addEventListener("change", saveNotifFromUI);
+      document.getElementById("btnNotifTest").addEventListener("click", async () => {
+        const cfg = getNotifConfig();
+        if (!cfg.yo) return showToast("Primero elige quién eres", true);
+        try {
+          const base = await ensureNtfyBase();
+          if (!base) return showToast("Conéctate a Firebase primero", true);
+          const partner = getPartnerName(cfg.yo);
+          await sendNtfy(
+            ntfyTopicFor(base, partner),
+            "Prueba de notificación",
+            `${cfg.yo} configuró los avisos. Si ves esto, funciona ✅`,
+            ["white_check_mark"]
+          );
+          showToast(`Prueba enviada a ${partner}`);
+        } catch (err) {
+          console.error(err);
+          showToast("No se pudo enviar la prueba. Revisa tu conexión", true);
+        }
+      });
       document.getElementById("btnHeaderConfig").addEventListener("click", openModal);
       document.getElementById("btnCloseFirebaseModal").addEventListener("click", () => modal.classList.add("hidden"));
 
@@ -2930,6 +3326,7 @@
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
         await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, monto, true);
         await applyRepoDelta(gastoData.repositorioId, -monto);
+        notifyPartner("gasto", { monto, categoria: catObj.nombre, usuario: gastoData.usuario, repo: gastoData.repositorioNombre, desc: gastoData.desc });
 
         if (proyId) {
           await adjustProyectoImputado(proyId, monto);
@@ -2971,6 +3368,7 @@
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
         await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, monto, true);
         await applyRepoDelta(gastoData.repositorioId, -monto);
+        notifyPartner("gasto", { monto, categoria: catObj.nombre, usuario: gastoData.usuario, repo: gastoData.repositorioNombre, desc: gastoData.desc });
         await adjustProyectoImputado(proyId, monto);
 
         document.getElementById("proyGastoMonto").value = "";
@@ -2997,6 +3395,7 @@
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos`), ingresoData);
         await applyRepoDelta(ingresoData.repositorioId, ingresoData.monto);
+        notifyPartner("ingreso", { monto: ingresoData.monto, categoria: ingresoData.categoria, usuario: ingresoData.usuario, repo: ingresoData.repositorioNombre, desc: ingresoData.desc });
         document.getElementById("ingresoMonto").value = "";
         document.getElementById("ingresoDesc").value = "";
         showToast(ingresoRepoObj ? `Ingreso registrado en ${ingresoRepoObj.nombre}` : "Ingreso registrado correctamente");
