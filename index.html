@@ -11,7 +11,7 @@
   <link id="dynamicAppleIcon" rel="apple-touch-icon" />
   <link id="dynamicFavicon" rel="icon" type="image/svg+xml" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -24,8 +24,8 @@
       }
     }
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 
   <style>
     body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
@@ -349,12 +349,39 @@
           <div class="relative h-64">
             <canvas id="chartRepositorios"></canvas>
           </div>
-          <p class="text-[11px] text-slate-500">El gráfico distribuye el saldo de cada repositorio activo en el balance (ingresos menos gastos más saldo directo del repositorio). Usa el ícono del ojo para excluir o reincorporar un repositorio al balance.</p>
+          <p class="text-[11px] text-slate-500">El gráfico distribuye el saldo de cada repositorio activo en el balance (saldo real de cada repositorio, guardado en Firebase y compartido entre ambos). Usa el ícono del ojo para excluir o reincorporar un repositorio al balance.</p>
         </div>
 
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Mis Repositorios</h3>
           <div id="repositoriosList" class="divide-y divide-slate-800 text-sm"></div>
+        </div>
+
+        <form id="formTransferRepo" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-bold text-sky-400 flex items-center gap-2">
+            <i data-lucide="arrow-left-right" class="w-5 h-5"></i> <span>Transferir entre repositorios</span>
+          </h2>
+          <p class="text-xs text-slate-400">Mueve saldo de un repositorio a otro (ej. Banco → Dólares efectivo). No cuenta como ingreso ni como gasto. Si cambia por tasa (ej. dólares → pesos), llena también el monto que llega.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select id="transferOrigen" required class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+              <option value="">Origen...</option>
+            </select>
+            <select id="transferDestino" required class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+              <option value="">Destino...</option>
+            </select>
+            <input type="number" step="0.01" min="0.01" id="transferMonto" required placeholder="Monto que sale (USD)" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" />
+            <input type="number" step="0.01" min="0.01" id="transferMontoDestino" placeholder="Monto que llega (opcional)" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" />
+            <input type="date" id="transferFecha" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" />
+            <input type="text" id="transferNota" maxlength="80" placeholder="Nota (opcional)" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-bold text-sm transition">
+            Transferir
+          </button>
+        </form>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Últimas transferencias</h3>
+          <div id="transferenciasList" class="divide-y divide-slate-800 text-sm"></div>
         </div>
       </div>
     </section>
@@ -994,7 +1021,7 @@
   <!-- LÓGICA INTEGRADA DE FIREBASE, PWA SERVICE WORKER Y APLICACIÓN -->
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, onValue, set, push, update, remove, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, onValue, set, push, update, remove, get, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     // ==================== CONFIGURACIÓN FIREBASE (finanzas-ae007) ====================
     const DEFAULT_FIREBASE_CONFIG = {
@@ -1051,6 +1078,72 @@
       return !getExcludedRepoIds().includes(repoId);
     }
 
+    // ==================== SALDO COMPARTIDO DE REPOSITORIOS (guardado en Firebase) ====================
+    // El saldo de cada repositorio es un número propio en Firebase (repositorios_globales/{id}/saldo).
+    // - Al editar el saldo desde el listado se guarda TAL CUAL (sin ingresos/gastos de ajuste).
+    // - Cada ingreso/gasto (crear, editar, eliminar) suma o resta solo su diferencia a ese número.
+    // - Es global: no cambia al cambiar de mes y lo ven ambos usuarios.
+    const round2 = (n) => Number(Number(n || 0).toFixed(2));
+
+    function repoHasStoredSaldo(id) {
+      const r = state.repositorios[id];
+      return !!r && typeof r.saldo === "number" && Number.isFinite(r.saldo);
+    }
+
+    // Saldo "antiguo" (método previo): movimientos del período visible + diferencia directa del localStorage.
+    // Solo se usa una vez para migrar repositorios que aún no tienen saldo en Firebase.
+    function legacyRepoSaldo(id) {
+      let ing = 0;
+      let gas = 0;
+      Object.values(state.ingresos).forEach((i) => { if (i.repositorioId === id) ing += Number(i.monto || 0); });
+      Object.values(state.gastos).forEach((g) => { if (g.repositorioId === id) gas += Number(g.monto || 0); });
+      return round2(ing - gas + Number(getRepoDirectSaldoMap()[id] || 0));
+    }
+
+    function getRepoSaldo(id) {
+      if (!state.repositorios[id]) return 0;
+      return repoHasStoredSaldo(id) ? round2(state.repositorios[id].saldo) : legacyRepoSaldo(id);
+    }
+
+    async function applyRepoDelta(repoId, delta) {
+      if (!db || !repoId || !delta) return;
+      // Si el repositorio aún no migró, su saldo derivado ya incluye el movimiento.
+      if (!repoHasStoredSaldo(repoId)) return;
+      await update(ref(db, `presupuesto_pareja/repositorios_globales/${repoId}`), { saldo: increment(round2(delta)) });
+    }
+
+    // Suma atómica (transacción) para contadores compartidos entre dos usuarios (gastado de categorías/proyectos).
+    async function bumpNumber(path, delta, clampZero = true) {
+      if (!db || !delta) return;
+      await runTransaction(ref(db, path), (cur) => {
+        const next = Number(cur || 0) + Number(delta);
+        return round2(clampZero ? Math.max(0, next) : next);
+      });
+    }
+
+    // Migración única: a cada repositorio sin saldo se le asigna el que hoy ves en pantalla.
+    // La transacción solo escribe si no existe aún, así que si ambos dispositivos migran a la vez gana el primero.
+    async function migrateRepoSaldosIfNeeded() {
+      if (!db || repoMigrationRunning || !periodLoadedOnce || !reposLoadedOnce) return;
+      const pending = Object.keys(state.repositorios).filter((id) => !repoHasStoredSaldo(id));
+      if (pending.length === 0) return;
+      repoMigrationRunning = true;
+      try {
+        for (const id of pending) {
+          const inicial = legacyRepoSaldo(id);
+          await runTransaction(
+            ref(db, `presupuesto_pareja/repositorios_globales/${id}/saldo`),
+            (cur) => (cur === null ? inicial : undefined)
+          );
+        }
+        showToast("Saldos de repositorios sincronizados en Firebase");
+      } catch (err) {
+        console.error("Error migrando saldos de repositorios:", err);
+      } finally {
+        repoMigrationRunning = false;
+      }
+    }
+
     function getActiveFirebaseConfig() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -1098,6 +1191,10 @@
     let unsubscribePeriodo = null;
     let unsubscribeProyectos = null;
     let unsubscribeRepositorios = null;
+    let unsubscribeTransferencias = null;
+    let reposLoadedOnce = false;
+    let periodLoadedOnce = false;
+    let repoMigrationRunning = false;
     let unsubscribeConn = null;
     let activeCategoryModalId = null;
 
@@ -1108,7 +1205,8 @@
       ingresos: {},
       proyectos: {},
       asignaciones: {},
-      repositorios: {}
+      repositorios: {},
+      transferencias: {}
     };
 
     let chartReservasInstance = null;
@@ -1430,12 +1528,12 @@
 
       const appUrl = window.location.href.split("#")[0].split("?")[0];
       const swCode = `
-        const CACHE_NAME = "finanza-reyesjimenez-v1";
+        const CACHE_NAME = "finanza-reyesjimenez-v2";
         const CORE_ASSETS = [
           ${JSON.stringify(appUrl)},
-          "https://cdn.tailwindcss.com",
-          "https://cdn.jsdelivr.net/npm/chart.js",
-          "https://unpkg.com/lucide@latest"
+          "https://cdn.tailwindcss.com/3.4.17",
+          "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js",
+          "https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"
         ];
 
         self.addEventListener("install", (event) => {
@@ -1503,6 +1601,7 @@
         subscribeToPeriod(currentPeriod);
         subscribeToProjects();
         subscribeToRepositorios();
+        subscribeToTransferencias();
       } catch (err) {
         console.error("Error inicializando Firebase:", err);
         updateConnectionUI(false, "Error de conexión");
@@ -1521,6 +1620,8 @@
         state.gastos = data.gastos || {};
         state.ingresos = data.ingresos || {};
         state.asignaciones = data.asignaciones || {};
+        periodLoadedOnce = true;
+        migrateRepoSaldosIfNeeded();
         renderAll();
         if (activeCategoryModalId) {
           if (state.categorias[activeCategoryModalId]) {
@@ -1560,6 +1661,9 @@
       const repoRef = ref(db, `presupuesto_pareja/repositorios_globales`);
       unsubscribeRepositorios = onValue(repoRef, (snapshot) => {
         state.repositorios = snapshot.val() || {};
+        reposLoadedOnce = true;
+        migrateRepoSaldosIfNeeded();
+        renderTransferSelects();
         renderRepositorioSelects();
         renderRepositorios();
         renderIngresosList();
@@ -1577,6 +1681,85 @@
         console.error("Error leyendo repositorios:", error);
       });
     }
+
+    // ==================== TRANSFERENCIAS ENTRE REPOSITORIOS ====================
+    function subscribeToTransferencias() {
+      if (!db) return;
+      if (unsubscribeTransferencias) unsubscribeTransferencias();
+
+      const tRef = ref(db, `presupuesto_pareja/transferencias_repos`);
+      unsubscribeTransferencias = onValue(tRef, (snapshot) => {
+        state.transferencias = snapshot.val() || {};
+        renderTransferencias();
+        if (window.lucide) lucide.createIcons();
+      }, (error) => {
+        console.error("Error leyendo transferencias:", error);
+        showToast("Revisa las Reglas de Firebase para transferencias_repos", true);
+      });
+    }
+
+    function renderTransferSelects() {
+      const opts = Object.entries(state.repositorios)
+        .map(([id, r]) => `<option value="${id}">${escapeHtml(r.nombre)}</option>`)
+        .join("");
+      [["transferOrigen", "Origen"], ["transferDestino", "Destino"]].forEach(([elId, label]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = `<option value="">${label}...</option>` + opts;
+        if (prev && state.repositorios[prev]) el.value = prev;
+      });
+    }
+
+    function renderTransferencias() {
+      const el = document.getElementById("transferenciasList");
+      if (!el) return;
+      const rows = Object.entries(state.transferencias)
+        .sort((a, b) =>
+          String(b[1].fecha || "").localeCompare(String(a[1].fecha || "")) ||
+          String(b[1].creado || "").localeCompare(String(a[1].creado || ""))
+        )
+        .slice(0, 10);
+
+      if (rows.length === 0) {
+        el.innerHTML = `<p class="py-3 text-center text-xs text-slate-500">Aún no hay transferencias.</p>`;
+        return;
+      }
+
+      el.innerHTML = rows.map(([id, t]) => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm text-slate-100 truncate">${escapeHtml(t.origenNombre)} → ${escapeHtml(t.destinoNombre)}</p>
+            <p class="text-[11px] text-slate-400">
+              ${escapeHtml(t.fecha || "")} •
+              <span class="text-rose-400">-${formatUSD(t.monto)}</span> •
+              <span class="text-emerald-400">+${formatUSD(t.montoDestino)}</span>${t.nota ? " • " + escapeHtml(t.nota) : ""}
+            </p>
+          </div>
+          <button type="button" onclick="deleteTransferenciaRepo('${id}')" title="Eliminar y revertir saldos" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg bg-slate-800/80 transition shrink-0">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join("");
+    }
+
+    window.deleteTransferenciaRepo = async (id) => {
+      if (!ensureDb()) return;
+      const t = state.transferencias[id];
+      if (!t) return;
+      if (!confirm("¿Eliminar esta transferencia y devolver los saldos a como estaban?")) return;
+
+      const updates = {};
+      updates[`presupuesto_pareja/transferencias_repos/${id}`] = null;
+      if (repoHasStoredSaldo(t.origenId)) {
+        updates[`presupuesto_pareja/repositorios_globales/${t.origenId}/saldo`] = increment(round2(t.monto));
+      }
+      if (repoHasStoredSaldo(t.destinoId)) {
+        updates[`presupuesto_pareja/repositorios_globales/${t.destinoId}/saldo`] = increment(-round2(t.montoDestino));
+      }
+      await update(ref(db), updates);
+      showToast("Transferencia revertida");
+    };
 
     // ==================== RENDERIZADO INTEGRAL ====================
     function renderAll() {
@@ -2309,7 +2492,8 @@
           id,
           nombre: r.nombre,
           ...b,
-          saldo: Number((b.ing - b.gas + Number(b.directSaldo || 0)).toFixed(2)),
+          directSaldo: 0,
+          saldo: getRepoSaldo(id),
           included,
           color: REPO_COLORS[idx % REPO_COLORS.length],
           editable: true
@@ -2384,7 +2568,7 @@
                       ${!r.included ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-medium">Excluido</span>` : ""}
                     </p>
                     <p class="text-[11px] text-slate-400">
-                      <span class="text-emerald-400">+${formatUSD(r.ing)}</span> •
+                      Este mes: <span class="text-emerald-400">+${formatUSD(r.ing)}</span> •
                       <span class="text-rose-400">-${formatUSD(r.gas)}</span>
                       ${Number(r.directSaldo || 0) !== 0 ? ` • <span class="text-sky-400">Directo: ${formatUSD(r.directSaldo)}</span>` : ""}
                     </p>
@@ -2457,9 +2641,7 @@
 
     async function adjustProyectoImputado(proyId, delta) {
       if (!proyId || !state.proyectos[proyId] || !delta) return;
-      const currentGastado = Number(state.proyectos[proyId].gastado || 0);
-      const nextGastado = Math.max(0, Number((currentGastado + Number(delta)).toFixed(2)));
-      await update(ref(db, `presupuesto_pareja/proyectos_globales/${proyId}`), { gastado: nextGastado });
+      await bumpNumber(`presupuesto_pareja/proyectos_globales/${proyId}/gastado`, Number(delta), true);
     }
 
     function bindEvents() {
@@ -2534,19 +2716,29 @@
           ...getRepoFields("editGastoRepositorio")
         };
 
+        const oldGastoRec = { ...(state.gastos[gastoId] || {}) };
         await update(ref(db, `presupuesto_pareja/${currentPeriod}/gastos/${gastoId}`), updatedGasto);
+
+        // Saldo de repositorios: devolver el monto viejo al repositorio anterior y descontar el nuevo
+        {
+          const oldRepoId = oldGastoRec.repositorioId || null;
+          const newRepoId = updatedGasto.repositorioId || null;
+          if (oldRepoId === newRepoId) {
+            await applyRepoDelta(newRepoId, oldMonto - newMonto);
+          } else {
+            await applyRepoDelta(oldRepoId, oldMonto);
+            await applyRepoDelta(newRepoId, -newMonto);
+          }
+        }
 
         if (oldCatId === newCatId) {
           const diff = newMonto - oldMonto;
-          const nextGastado = Math.max(0, Number(catObj.gastado || 0) + diff);
-          await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${newCatId}`), { gastado: nextGastado });
+          await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${newCatId}/gastado`, diff, true);
         } else {
           if (oldCatId && state.categorias[oldCatId]) {
-            const prevCatGastado = Math.max(0, Number(state.categorias[oldCatId].gastado || 0) - oldMonto);
-            await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${oldCatId}`), { gastado: prevCatGastado });
+            await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${oldCatId}/gastado`, -oldMonto, true);
           }
-          const nextCatGastado = Math.max(0, Number(catObj.gastado || 0) + newMonto);
-          await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${newCatId}`), { gastado: nextCatGastado });
+          await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${newCatId}/gastado`, newMonto, true);
         }
 
         if (oldProyId === newProyId) {
@@ -2583,7 +2775,21 @@
           repositorioNombre: editRepoObj ? editRepoObj.nombre : null
         };
 
+        const oldIngresoRec = { ...(state.ingresos[ingresoId] || {}) };
         await update(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos/${ingresoId}`), updatedIngreso);
+
+        // Saldo de repositorios: quitar el monto viejo del repositorio anterior y sumar el nuevo
+        {
+          const oldRepoId = oldIngresoRec.repositorioId || null;
+          const newRepoId = updatedIngreso.repositorioId || null;
+          const oldMontoIng = Number(oldIngresoRec.monto || 0);
+          if (oldRepoId === newRepoId) {
+            await applyRepoDelta(newRepoId, updatedIngreso.monto - oldMontoIng);
+          } else {
+            await applyRepoDelta(oldRepoId, -oldMontoIng);
+            await applyRepoDelta(newRepoId, updatedIngreso.monto);
+          }
+        }
         closeEditIngreso();
         showToast("Ingreso actualizado correctamente");
       });
@@ -2722,8 +2928,8 @@
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
-        const nuevoGastado = Number(catObj.gastado || 0) + monto;
-        await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${catId}`), { gastado: nuevoGastado });
+        await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, monto, true);
+        await applyRepoDelta(gastoData.repositorioId, -monto);
 
         if (proyId) {
           await adjustProyectoImputado(proyId, monto);
@@ -2763,8 +2969,8 @@
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
-        const nuevoGastado = Number(catObj.gastado || 0) + monto;
-        await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${catId}`), { gastado: nuevoGastado });
+        await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, monto, true);
+        await applyRepoDelta(gastoData.repositorioId, -monto);
         await adjustProyectoImputado(proyId, monto);
 
         document.getElementById("proyGastoMonto").value = "";
@@ -2790,6 +2996,7 @@
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos`), ingresoData);
+        await applyRepoDelta(ingresoData.repositorioId, ingresoData.monto);
         document.getElementById("ingresoMonto").value = "";
         document.getElementById("ingresoDesc").value = "";
         showToast(ingresoRepoObj ? `Ingreso registrado en ${ingresoRepoObj.nombre}` : "Ingreso registrado correctamente");
@@ -2826,11 +3033,10 @@
 
           const rawMonto = document.getElementById("repoMonto").value;
           if (rawMonto !== "" && !Number.isNaN(Number(rawMonto))) {
-            const targetSaldo = Number(Number(rawMonto).toFixed(2));
-            const acc = computeRepoBalancesMap()[editId] || { ing: 0, gas: 0 };
-            const netFromMovements = Number((Number(acc.ing || 0) - Number(acc.gas || 0)).toFixed(2));
-            const nextDirectSaldo = Number((targetSaldo - netFromMovements).toFixed(2));
-            setRepoDirectSaldo(editId, nextDirectSaldo);
+            // El saldo escrito se toma como cierto: se guarda tal cual en Firebase (compartido),
+            // sin crear ingresos, gastos ni ajustes de ningún tipo.
+            const targetSaldo = round2(rawMonto);
+            await update(ref(db, `presupuesto_pareja/repositorios_globales/${editId}`), { saldo: targetSaldo });
           }
 
           if (Object.keys(periodUpdates).length > 0) {
@@ -2843,7 +3049,8 @@
         } else {
           await push(ref(db, `presupuesto_pareja/repositorios_globales`), {
             nombre,
-            creado: new Date().toISOString().slice(0, 10)
+            creado: new Date().toISOString().slice(0, 10),
+            saldo: 0
           });
           showToast("Repositorio creado");
         }
@@ -2851,6 +3058,58 @@
       });
 
       document.getElementById("btnCancelRepoEdit").addEventListener("click", resetRepositorioForm);
+
+      document.getElementById("formTransferRepo").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!ensureDb()) return;
+
+        const origenId = document.getElementById("transferOrigen").value;
+        const destinoId = document.getElementById("transferDestino").value;
+        const montoSale = round2(document.getElementById("transferMonto").value);
+        const rawLlega = document.getElementById("transferMontoDestino").value;
+        const montoLlega = rawLlega !== "" ? round2(rawLlega) : montoSale;
+        const fecha = document.getElementById("transferFecha").value || new Date().toISOString().slice(0, 10);
+        const nota = document.getElementById("transferNota").value.trim();
+
+        if (!origenId || !destinoId) return showToast("Selecciona repositorio origen y destino", true);
+        if (origenId === destinoId) return showToast("El origen y el destino deben ser distintos", true);
+        if (!(montoSale > 0) || !(montoLlega > 0)) return showToast("Ingresa montos válidos", true);
+
+        const origen = state.repositorios[origenId];
+        const destino = state.repositorios[destinoId];
+        if (!origen || !destino) return showToast("Repositorio no encontrado", true);
+        if (!repoHasStoredSaldo(origenId) || !repoHasStoredSaldo(destinoId)) {
+          return showToast("Los saldos aún se están sincronizando, intenta en unos segundos", true);
+        }
+
+        const saldoOrigen = getRepoSaldo(origenId);
+        if (montoSale > saldoOrigen + 0.001) {
+          const ok = confirm(`${origen.nombre} quedaría en ${formatUSD(saldoOrigen - montoSale)}. ¿Transferir de todos modos?`);
+          if (!ok) return;
+        }
+
+        const transferKey = push(ref(db, "presupuesto_pareja/transferencias_repos")).key;
+        const updates = {};
+        updates[`presupuesto_pareja/repositorios_globales/${origenId}/saldo`] = increment(-montoSale);
+        updates[`presupuesto_pareja/repositorios_globales/${destinoId}/saldo`] = increment(montoLlega);
+        updates[`presupuesto_pareja/transferencias_repos/${transferKey}`] = {
+          fecha,
+          origenId,
+          origenNombre: origen.nombre,
+          destinoId,
+          destinoNombre: destino.nombre,
+          monto: montoSale,
+          montoDestino: montoLlega,
+          nota,
+          creado: new Date().toISOString()
+        };
+        await update(ref(db), updates);
+
+        document.getElementById("transferMonto").value = "";
+        document.getElementById("transferMontoDestino").value = "";
+        document.getElementById("transferNota").value = "";
+        showToast(`Transferidos ${formatUSD(montoSale)} de ${origen.nombre} a ${destino.nombre}`);
+      });
 
       document.getElementById("formProyecto").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -3190,8 +3449,11 @@
 
       await remove(ref(db, `presupuesto_pareja/${currentPeriod}/gastos/${id}`));
       if (state.categorias[catId]) {
-        const nuevo = Math.max(0, Number(state.categorias[catId].gastado || 0) - resolvedMonto);
-        await update(ref(db, `presupuesto_pareja/${currentPeriod}/categorias/${catId}`), { gastado: nuevo });
+        await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, -resolvedMonto, true);
+      }
+      // Devolver el monto al repositorio de donde salió
+      if (gastoRecord && gastoRecord.repositorioId) {
+        await applyRepoDelta(gastoRecord.repositorioId, resolvedMonto);
       }
       if (resolvedProyId) {
         await adjustProyectoImputado(resolvedProyId, -resolvedMonto);
@@ -3201,7 +3463,12 @@
 
     window.deleteIngreso = async (id) => {
       if (!ensureDb() || !confirm("¿Eliminar este registro de ingreso?")) return;
+      const ingresoRecord = state.ingresos[id];
       await remove(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos/${id}`));
+      // Quitar el monto del repositorio donde había entrado
+      if (ingresoRecord && ingresoRecord.repositorioId) {
+        await applyRepoDelta(ingresoRecord.repositorioId, -Number(ingresoRecord.monto || 0));
+      }
       showToast("Ingreso eliminado");
     };
 
@@ -3209,7 +3476,7 @@
       const r = state.repositorios[id];
       if (!r) return;
       const acc = computeRepoBalancesMap()[id] || { ing: 0, gas: 0, directSaldo: 0 };
-      const saldoActual = Number((Number(acc.ing || 0) - Number(acc.gas || 0) + Number(acc.directSaldo || 0)).toFixed(2));
+      const saldoActual = getRepoSaldo(id);
 
       document.getElementById("repoEditId").value = id;
       document.getElementById("repoEditOldSaldo").value = saldoActual;
