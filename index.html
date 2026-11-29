@@ -153,12 +153,15 @@
 
     <!-- VISTA 2: REGISTRAR GASTO / INGRESO -->
     <section id="view-movimientos" class="hidden space-y-6">
-      <div class="grid grid-cols-2 bg-slate-900 p-1 rounded-2xl border border-slate-800">
-        <button id="subTabGasto" onclick="toggleMoveForm('gasto')" class="py-3 rounded-xl font-semibold text-sm bg-rose-500/20 text-rose-400 border border-rose-500/40 transition">
+      <div class="grid grid-cols-3 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+        <button id="subTabGasto" onclick="toggleMoveForm('gasto')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight bg-rose-500/20 text-rose-400 border border-rose-500/40 transition">
           - Registrar Gasto
         </button>
-        <button id="subTabIngreso" onclick="toggleMoveForm('ingreso')" class="py-3 rounded-xl font-semibold text-sm text-slate-400 hover:text-slate-200 transition">
+        <button id="subTabIngreso" onclick="toggleMoveForm('ingreso')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight text-slate-400 hover:text-slate-200 transition">
           + Registrar Ingreso
+        </button>
+        <button id="subTabRepositorios" onclick="toggleMoveForm('repositorios')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight text-slate-400 hover:text-slate-200 transition">
+          Repositorios
         </button>
       </div>
 
@@ -189,7 +192,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Monto (USD Base)</label>
-            <input type="number" step="0.01" min="0.01" id="gastoMonto" placeholder="0.00" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-white focus:border-rose-500 focus:outline-none" />
+            <div class="flex items-stretch gap-2">
+              <input type="number" step="0.01" min="0.01" id="gastoMonto" placeholder="0.00" required class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-white focus:border-rose-500 focus:outline-none" />
+              <button type="button" onclick="openFxCalcModal('gasto')" title="Abrir calculadora COP/VES a USD" aria-label="Abrir calculadora de conversión a USD" class="px-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-400 flex items-center justify-center shrink-0 active:scale-95 transition">
+                <i data-lucide="calculator" class="w-5 h-5"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">¿Quién ejecutó el gasto? *</label>
@@ -199,6 +207,13 @@
               <option value="Compartido">Compartido</option>
             </select>
           </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Repositorio de origen (¿de dónde sale este dinero?)</label>
+          <select id="gastoRepositorio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-rose-500 focus:outline-none">
+            <option value="">Sin repositorio</option>
+          </select>
         </div>
 
         <div>
@@ -244,7 +259,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Monto (USD Base)</label>
-            <input type="number" step="0.01" min="0.01" id="ingresoMonto" placeholder="0.00" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-emerald-400 focus:border-emerald-500 focus:outline-none" />
+            <div class="flex items-stretch gap-2">
+              <input type="number" step="0.01" min="0.01" id="ingresoMonto" placeholder="0.00" required class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-emerald-400 focus:border-emerald-500 focus:outline-none" />
+              <button type="button" onclick="openFxCalcModal('ingreso')" title="Abrir calculadora COP/VES a USD" aria-label="Abrir calculadora de conversión a USD" class="px-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-400 flex items-center justify-center shrink-0 active:scale-95 transition">
+                <i data-lucide="calculator" class="w-5 h-5"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">¿Quién lo recibió?</label>
@@ -254,6 +274,13 @@
               <option value="Compartido">Fondo Común</option>
             </select>
           </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Repositorio de destino (¿dónde cae este dinero?)</label>
+          <select id="ingresoRepositorio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="">Sin repositorio</option>
+          </select>
         </div>
 
         <div>
@@ -272,6 +299,63 @@
           <span id="totalIngresosLabel" class="text-sm font-bold text-emerald-400">$0.00</span>
         </div>
         <div id="ingresosList" class="divide-y divide-slate-800 text-sm"></div>
+      </div>
+
+      <!-- SUB-PESTAÑA: REPOSITORIOS -->
+      <div id="repositoriosPanel" class="hidden space-y-6">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400">Ingresos</p>
+            <p id="repoTotalIngresos" class="text-sm sm:text-lg font-bold text-emerald-400 mt-0.5">$0.00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400">Gastos</p>
+            <p id="repoTotalGastos" class="text-sm sm:text-lg font-bold text-rose-400 mt-0.5">$0.00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400">Balance Neto</p>
+            <p id="repoBalanceNeto" class="text-sm sm:text-lg font-bold text-white mt-0.5">$0.00</p>
+          </div>
+        </div>
+
+        <form id="formRepositorio" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <input type="hidden" id="repoEditId" />
+          <input type="hidden" id="repoEditOldSaldo" />
+          <h2 id="repoFormTitle" class="text-base font-bold text-sky-400 flex items-center gap-2">
+            <i data-lucide="landmark" class="w-5 h-5"></i> <span>Nuevo Repositorio</span>
+          </h2>
+          <p id="repoFormHelp" class="text-xs text-slate-400">Cuentas o lugares donde guardas tu dinero. Ej.: Banco de Venezuela, Davivienda, Dólares efectivo, Pesos efectivo.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" id="repoNombre" required maxlength="40" placeholder="Nombre del repositorio" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-500 focus:outline-none" />
+            <div id="repoMontoContainer" class="hidden">
+              <input type="number" step="0.01" id="repoMonto" placeholder="Monto / Saldo en USD (Ej. 150.00)" class="w-full min-w-0 bg-slate-800 border border-sky-500/40 rounded-xl px-3.5 py-3 text-sm font-bold text-emerald-400 focus:border-sky-500 focus:outline-none" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" id="btnSaveRepo" class="flex-1 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-bold text-sm transition">
+              Guardar
+            </button>
+            <button type="button" id="btnCancelRepoEdit" class="hidden px-4 py-3 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">
+              Cancelar edición
+            </button>
+          </div>
+        </form>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Distribución por Repositorio</h3>
+            <span id="repoPeriodLabel" class="text-[11px] text-slate-500"></span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chartRepositorios"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-500">El gráfico distribuye el balance neto del período: ingresos menos gastos de cada repositorio activo en el balance. Usa el ícono del ojo para excluir o reincorporar un repositorio al balance.</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Mis Repositorios</h3>
+          <div id="repositoriosList" class="divide-y divide-slate-800 text-sm"></div>
+        </div>
       </div>
     </section>
 
@@ -343,148 +427,245 @@
       <div id="categoriasConfigList" class="space-y-2.5"></div>
     </section>
 
-    <!-- VISTA 4: PROYECTOS Y MOTOR DE SOBRANTES -->
+    <!-- VISTA 4: PROYECTOS Y MOTOR DE SOBRANTES (ORGANIZADO EN SUB-PESTAÑAS) -->
     <section id="view-proyectos" class="hidden space-y-6">
-      <div class="bg-gradient-to-br from-slate-900 to-slate-850 border border-emerald-500/30 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Motor de Capitalización</span>
-            <h2 class="text-lg font-bold text-white mt-0.5">Sobrante Disponible del Período</h2>
-            <p class="text-xs text-slate-400 mt-1">Calculado por reservas no consumidas e ingresos excedentes del mes.</p>
-          </div>
-          <div class="text-right">
-            <p id="sobranteTotalDisplay" class="text-2xl font-extrabold text-emerald-400">$0.00</p>
-            <span class="text-[11px] text-slate-400">Listo para asignar</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
-          <select id="selectProyectoDestino" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-            <option value="">Selecciona Proyecto Destino...</option>
-          </select>
-          <input type="number" step="0.01" min="0.01" id="montoTransferirProyecto" placeholder="Monto a transferir ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
-          <button id="btnAsignarSobrante" class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm active:scale-95 transition">
-            Transferir a Proyecto
-          </button>
-        </div>
-      </div>
-
-      <!-- DEVOLVER DINERO DEL PROYECTO AL PRESUPUESTO (RECAPITALIZAR) -->
-      <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Retorno al Presupuesto</span>
-            <h3 class="text-sm font-bold text-white mt-0.5">Devolver Fondos de Proyecto al Presupuesto (Capitalizar)</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Retorna saldo acumulado de un proyecto meta hacia el sobrante/presupuesto disponible del período.</p>
-          </div>
-          <i data-lucide="rotate-ccw" class="w-5 h-5 text-amber-400 shrink-0"></i>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <select id="selectProyectoDevolver" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-            <option value="">Selecciona Proyecto Origen...</option>
-          </select>
-          <input type="number" step="0.01" min="0.01" id="montoDevolverPresupuesto" placeholder="Monto a devolver ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-amber-300" />
-          <button type="button" id="btnDevolverAlPresupuesto" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm active:scale-95 transition">
-            Capitalizar al Presupuesto
-          </button>
-        </div>
-      </div>
-
-      <!-- TRANSFERENCIA ENTRE PROYECTOS -->
-      <div class="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Reasignación Interna</span>
-            <h3 class="text-sm font-bold text-white mt-0.5">Transferir Fondos Entre Proyectos</h3>
-          </div>
-          <i data-lucide="arrow-left-right" class="w-5 h-5 text-sky-400"></i>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <select id="selectProyectoOrigen" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-            <option value="">Proyecto Origen...</option>
-          </select>
-          <select id="selectProyectoDestinoTransfer" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-            <option value="">Proyecto Destino...</option>
-          </select>
-          <input type="number" step="0.01" min="0.01" id="montoTransferEntreProyectos" placeholder="Monto ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
-          <button type="button" id="btnTransferirEntreProyectos" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm active:scale-95 transition">
-            Mover Fondos
-          </button>
-        </div>
-      </div>
-
-      <!-- REGISTRAR GASTO IMPUTABLE A PROYECTO META -->
-      <form id="formGastoProyecto" class="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Imputación Directa a Meta</span>
-            <h3 class="text-sm font-bold text-white mt-0.5">Registrar Gasto Imputable a Proyecto</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Descuenta de la categoría presupuestaria seleccionada y queda imputado al proyecto meta.</p>
-          </div>
-          <i data-lucide="folder-kanban" class="w-5 h-5 text-rose-400 shrink-0"></i>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Proyecto Meta *</label>
-            <select id="proyGastoProyecto" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-              <option value="">Selecciona proyecto...</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Categoría Presupuesto *</label>
-            <select id="proyGastoCategoria" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-              <option value="">Selecciona categoría...</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Fecha *</label>
-            <input type="date" id="proyGastoFecha" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Monto (USD Base) *</label>
-            <input type="number" step="0.01" min="0.01" id="proyGastoMonto" placeholder="0.00" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">¿Quién ejecutó el gasto? *</label>
-            <select id="proyGastoUsuario" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-              <option value="Charles">Charles</option>
-              <option value="Mariana">Mariana</option>
-              <option value="Compartido">Compartido</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Descripción del Gasto Imputable *</label>
-          <input type="text" id="proyGastoDesc" placeholder="Ej. Compra de melamina, repuestos, adelanto de obra..." required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
-        </div>
-
-        <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition">
-          Registrar Gasto Imputado al Proyecto
+      <div class="grid grid-cols-3 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+        <button id="subTabProyResumen" type="button" onclick="toggleProySubTab('resumen')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition">
+          Resumen y Metas
         </button>
+        <button id="subTabProyMovimientos" type="button" onclick="toggleProySubTab('movimientos')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight text-slate-400 hover:text-slate-200 transition">
+          Sobrante y Fondos
+        </button>
+        <button id="subTabProyGastos" type="button" onclick="toggleProySubTab('gastos')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight text-slate-400 hover:text-slate-200 transition">
+          Gastos Imputados
+        </button>
+      </div>
 
-        <div class="pt-3 border-t border-slate-800 space-y-2">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Gastos Imputados a Proyectos (Período Actual)</h4>
-          <div id="gastosImputadosProyectoList" class="divide-y divide-slate-800 text-xs"></div>
+      <!-- SUB-PESTAÑA 1: RESUMEN GENERAL, TOTAL ACUMULADO, GRÁFICO DE DONA Y CREACIÓN/LISTA DE PROYECTOS -->
+      <div id="proyPanelResumen" class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-gradient-to-br from-slate-900 to-slate-850 border border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Capital en Metas</span>
+              <h2 class="text-lg font-bold text-white mt-0.5">Total en Proyectos</h2>
+              <p class="text-xs text-slate-400 mt-1">Suma de todo el dinero acumulado actualmente en tus proyectos.</p>
+            </div>
+            <div class="space-y-2 pt-2 border-t border-slate-800">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs text-slate-400">Total Acumulado:</span>
+                <span id="totalDineroProyectosDisplay" class="text-2xl font-extrabold text-emerald-400">$0.00</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Meta Total Combinada:</span>
+                <span id="totalObjetivoProyectosDisplay" class="font-semibold text-slate-200">$0.00</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Faltante Global:</span>
+                <span id="totalFaltanteProyectosDisplay" class="font-semibold text-sky-400">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 text-center">Distribución de Fondos por Proyecto</h3>
+            <div class="relative h-52">
+              <canvas id="chartProyectosDona"></canvas>
+            </div>
+          </div>
         </div>
-      </form>
 
-      <form id="formProyecto" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <h3 class="text-sm font-bold text-slate-200">Nuevo Proyecto o Fondo Meta</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input type="text" id="proyNombre" placeholder="Ej. Mobiliario, Vehículo, Emergencia" required class="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
-          <input type="number" step="0.01" min="1" id="proyObjetivo" placeholder="Costo Objetivo ($)" required class="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
-          <button type="submit" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-bold text-sm transition">
-            + Crear Proyecto
+        <form id="formProyecto" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-bold text-slate-200">Nuevo Proyecto o Fondo Meta</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="proyNombre" placeholder="Ej. Mobiliario, Vehículo, Emergencia" required class="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            <input type="number" step="0.01" min="1" id="proyObjetivo" placeholder="Costo Objetivo ($)" required class="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            <button type="submit" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-bold text-sm transition">
+              + Crear Proyecto
+            </button>
+          </div>
+        </form>
+
+        <div id="proyectosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- SUB-PESTAÑA 2: MOTOR DE SOBRANTES, ASIGNACIÓN DIRECTA, DEVOLUCIÓN Y TRANSFERENCIAS ENTRE PROYECTOS -->
+      <div id="proyPanelMovimientos" class="hidden space-y-6">
+        <div class="bg-gradient-to-br from-slate-900 to-slate-850 border border-emerald-500/30 rounded-2xl p-5 space-y-4 shadow-lg">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Motor de Capitalización</span>
+              <h2 class="text-lg font-bold text-white mt-0.5">Sobrante Disponible del Período</h2>
+              <p class="text-xs text-slate-400 mt-1">Calculado por reservas no consumidas e ingresos excedentes del mes.</p>
+            </div>
+            <div class="text-right">
+              <p id="sobranteTotalDisplay" class="text-2xl font-extrabold text-emerald-400">$0.00</p>
+              <span class="text-[11px] text-slate-400">Listo para asignar</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
+            <select id="selectProyectoDestino" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Selecciona Proyecto Destino...</option>
+            </select>
+            <input type="number" step="0.01" min="0.01" id="montoTransferirProyecto" placeholder="Monto a transferir ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
+            <button id="btnAsignarSobrante" class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm active:scale-95 transition">
+              Transferir a Proyecto
+            </button>
+          </div>
+        </div>
+
+        <!-- ASIGNACIÓN DIRECTA A PROYECTO (SIN LÍMITE DE SOBRANTE NI REGISTRO DE INGRESO) -->
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-5 space-y-4 shadow-md">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Asignación Libre a Meta</span>
+              <h3 class="text-sm font-bold text-white mt-0.5">Asignar Dinero Directo a Proyecto</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Suma al acumulado del proyecto sin limitarse al sobrante ni contabilizarse como ingreso.</p>
+            </div>
+            <i data-lucide="piggy-bank" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Proyecto Destino *</label>
+              <select id="selectProyectoAsignacionDirecta" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                <option value="">Selecciona Proyecto Destino...</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Monto a Asignar (USD) *</label>
+              <input type="number" step="0.01" min="0.01" id="montoAsignacionDirecta" placeholder="0.00" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Fecha</label>
+              <input type="date" id="fechaAsignacionDirecta" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-slate-400 mb-1">Detalle / Origen (Opcional)</label>
+              <input type="text" id="notaAsignacionDirecta" placeholder="Ej. Aporte directo de capital, fondo externo, ahorro previo..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </div>
+            <button type="button" id="btnAsignarDirectoProyecto" class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm active:scale-95 transition">
+              Asignar a Proyecto
+            </button>
+          </div>
+        </div>
+
+        <!-- DEVOLVER DINERO DEL PROYECTO AL PRESUPUESTO (RECAPITALIZAR) -->
+        <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Retorno al Presupuesto</span>
+              <h3 class="text-sm font-bold text-white mt-0.5">Devolver Fondos de Proyecto al Presupuesto (Capitalizar)</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Retorna saldo acumulado de un proyecto meta hacia el sobrante/presupuesto disponible del período.</p>
+            </div>
+            <i data-lucide="rotate-ccw" class="w-5 h-5 text-amber-400 shrink-0"></i>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="selectProyectoDevolver" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Selecciona Proyecto Origen...</option>
+            </select>
+            <input type="number" step="0.01" min="0.01" id="montoDevolverPresupuesto" placeholder="Monto a devolver ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-amber-300" />
+            <button type="button" id="btnDevolverAlPresupuesto" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm active:scale-95 transition">
+              Capitalizar al Presupuesto
+            </button>
+          </div>
+        </div>
+
+        <!-- TRANSFERENCIA ENTRE PROYECTOS -->
+        <div class="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Reasignación Interna</span>
+              <h3 class="text-sm font-bold text-white mt-0.5">Transferir Fondos Entre Proyectos</h3>
+            </div>
+            <i data-lucide="arrow-left-right" class="w-5 h-5 text-sky-400"></i>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <select id="selectProyectoOrigen" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Proyecto Origen...</option>
+            </select>
+            <select id="selectProyectoDestinoTransfer" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Proyecto Destino...</option>
+            </select>
+            <input type="number" step="0.01" min="0.01" id="montoTransferEntreProyectos" placeholder="Monto ($)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
+            <button type="button" id="btnTransferirEntreProyectos" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm active:scale-95 transition">
+              Mover Fondos
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PESTAÑA 3: GASTOS IMPUTABLES A PROYECTO META -->
+      <div id="proyPanelGastos" class="hidden space-y-6">
+        <form id="formGastoProyecto" class="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Imputación Directa a Meta</span>
+              <h3 class="text-sm font-bold text-white mt-0.5">Registrar Gasto Imputable a Proyecto</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Descuenta de la categoría presupuestaria seleccionada y queda imputado al proyecto meta.</p>
+            </div>
+            <i data-lucide="folder-kanban" class="w-5 h-5 text-rose-400 shrink-0"></i>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Proyecto Meta *</label>
+              <select id="proyGastoProyecto" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                <option value="">Selecciona proyecto...</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Categoría Presupuesto *</label>
+              <select id="proyGastoCategoria" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                <option value="">Selecciona categoría...</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Fecha *</label>
+              <input type="date" id="proyGastoFecha" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Monto (USD Base) *</label>
+              <input type="number" step="0.01" min="0.01" id="proyGastoMonto" placeholder="0.00" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">¿Quién ejecutó el gasto? *</label>
+              <select id="proyGastoUsuario" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                <option value="Charles">Charles</option>
+                <option value="Mariana">Mariana</option>
+                <option value="Compartido">Compartido</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Repositorio de origen</label>
+            <select id="proyGastoRepositorio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Sin repositorio</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Descripción del Gasto Imputable *</label>
+            <input type="text" id="proyGastoDesc" placeholder="Ej. Compra de melamina, repuestos, adelanto de obra..." required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition">
+            Registrar Gasto Imputado al Proyecto
           </button>
-        </div>
-      </form>
 
-      <div id="proyectosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+          <div class="pt-3 border-t border-slate-800 space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Gastos Imputados a Proyectos (Período Actual)</h4>
+            <div id="gastosImputadosProyectoList" class="divide-y divide-slate-800 text-xs"></div>
+          </div>
+        </form>
+      </div>
     </section>
 
   </main>
@@ -510,6 +691,64 @@
       </button>
     </div>
   </nav>
+
+  <!-- MODAL CALCULADORA DE CONVERSIÓN (COP / VES -> USD) -->
+  <div id="fxCalcModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="fxCalculatorBox" class="bg-slate-900 border border-sky-500/40 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calculator" class="w-5 h-5 text-sky-400"></i>
+          <div>
+            <h3 class="text-sm font-bold text-white">Calculadora de Conversión a USD</h3>
+            <p id="fxTargetBadge" class="text-[11px] text-sky-400 font-medium">Destino: Monto en USD</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700">
+            <button type="button" id="fxCurrCOP" onclick="setFxCurrency('COP')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition">
+              COP → USD
+            </button>
+            <button type="button" id="fxCurrVES" onclick="setFxCurrency('VES')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+              VES → USD
+            </button>
+          </div>
+          <button type="button" onclick="closeFxCalcModal()" class="text-slate-400 hover:text-white p-1">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label id="fxLocalAmountLabel" class="block text-xs text-slate-400 mb-1">Monto en Pesos (COP)</label>
+          <input type="number" step="any" id="fxLocalAmount" placeholder="Ej. 430000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:border-sky-500 focus:outline-none" />
+        </div>
+        <div>
+          <label id="fxRateLabel" class="block text-xs text-slate-400 mb-1">Tasa de Cambio (COP por 1 USD)</label>
+          <input type="number" step="any" min="0.000001" id="fxRate" placeholder="Ej. 4300" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-sky-400 focus:border-sky-500 focus:outline-none" />
+        </div>
+        <div class="bg-slate-850 border border-emerald-500/30 rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400">Equivalente en USD</span>
+          <span id="fxUsdResult" class="text-xl font-extrabold text-emerald-400">$0.00</span>
+          <span id="fxExprPreview" class="text-[11px] text-slate-400 truncate">Listo para calcular</span>
+        </div>
+      </div>
+
+      <!-- TECLADO DE OPERACIONES BÁSICAS -->
+      <div class="grid grid-cols-6 gap-2">
+        <button type="button" onclick="fxOperator('+')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 font-bold text-sm transition" title="Sumar">+</button>
+        <button type="button" onclick="fxOperator('-')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 font-bold text-sm transition" title="Restar">−</button>
+        <button type="button" onclick="fxOperator('*')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 font-bold text-sm transition" title="Multiplicar">×</button>
+        <button type="button" onclick="fxOperator('/')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 font-bold text-sm transition" title="Dividir">÷</button>
+        <button type="button" onclick="fxEvaluate()" class="py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-sm transition" title="Calcular resultado">=</button>
+        <button type="button" onclick="fxClear()" class="py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-bold text-xs transition" title="Limpiar">C</button>
+      </div>
+
+      <button type="button" id="btnApplyFxModal" onclick="applyFxModalResult()" class="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="check" class="w-4 h-4"></i> Aplicar USD al Monto
+      </button>
+    </div>
+  </div>
 
   <!-- MODAL GASTOS POR CATEGORÍA -->
   <div id="categoryExpensesModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -572,6 +811,12 @@
             <option value="Compartido">Compartido</option>
           </select>
         </div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Repositorio de origen</label>
+        <select id="editGastoRepositorio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+          <option value="">Sin repositorio</option>
+        </select>
       </div>
       <div>
         <label class="block text-xs text-slate-400 mb-1">Descripción</label>
@@ -645,6 +890,12 @@
             <option value="Compartido">Fondo Común</option>
           </select>
         </div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Repositorio de destino</label>
+        <select id="editIngresoRepositorio" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+          <option value="">Sin repositorio</option>
+        </select>
       </div>
       <div>
         <label class="block text-xs text-slate-400 mb-1">Concepto</label>
@@ -758,6 +1009,25 @@
     };
 
     const STORAGE_KEY = "pareja_finance_fb_config";
+    const EXCLUDED_REPOS_KEY = "pareja_finance_excluded_repos";
+
+    function getExcludedRepoIds() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(EXCLUDED_REPOS_KEY) || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function setExcludedRepoIds(ids) {
+      localStorage.setItem(EXCLUDED_REPOS_KEY, JSON.stringify([...new Set(ids)]));
+    }
+
+    function isRepoIncludedInBalance(repoId) {
+      if (!repoId || repoId === "__none__") return true;
+      return !getExcludedRepoIds().includes(repoId);
+    }
 
     function getActiveFirebaseConfig() {
       try {
@@ -805,6 +1075,7 @@
     let db = null;
     let unsubscribePeriodo = null;
     let unsubscribeProyectos = null;
+    let unsubscribeRepositorios = null;
     let unsubscribeConn = null;
     let activeCategoryModalId = null;
 
@@ -814,11 +1085,198 @@
       gastos: {},
       ingresos: {},
       proyectos: {},
-      asignaciones: {}
+      asignaciones: {},
+      repositorios: {}
     };
 
     let chartReservasInstance = null;
     let chartUsuariosInstance = null;
+    let chartRepositoriosInstance = null;
+    let chartProyectosDonaInstance = null;
+
+    // ==================== CALCULADORA FX (COP / VES -> USD) ====================
+    let fxState = {
+      currency: "COP",
+      accumulator: null,
+      pendingOp: null,
+      lastResultUsd: 0,
+      targetField: "gasto"
+    };
+
+    function getFxRateOrDefault() {
+      const val = Number(document.getElementById("fxRate")?.value);
+      if (val && val > 0) return val;
+      return fxState.currency === "COP" ? 4300 : 46.5;
+    }
+
+    function syncFxLabels() {
+      const isCop = fxState.currency === "COP";
+      const btnCop = document.getElementById("fxCurrCOP");
+      const btnVes = document.getElementById("fxCurrVES");
+      if (btnCop && btnVes) {
+        btnCop.className = isCop
+          ? "px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition"
+          : "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+        btnVes.className = !isCop
+          ? "px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition"
+          : "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+      }
+
+      const amtLabel = document.getElementById("fxLocalAmountLabel");
+      const amtInput = document.getElementById("fxLocalAmount");
+      const rateLabel = document.getElementById("fxRateLabel");
+      const rateInput = document.getElementById("fxRate");
+
+      if (amtLabel) amtLabel.textContent = isCop ? "Monto en Pesos (COP)" : "Monto en Bolívares (VES)";
+      if (amtInput) amtInput.placeholder = isCop ? "Ej. 430000" : "Ej. 4650";
+      if (rateLabel) rateLabel.textContent = isCop ? "Tasa de Cambio (COP por 1 USD)" : "Tasa de Cambio (VES por 1 USD)";
+      if (rateInput) {
+        rateInput.placeholder = isCop ? "Ej. 4300" : "Ej. 46.5";
+        if (!rateInput.value) {
+          rateInput.value = isCop ? "4300" : "46.5";
+        }
+      }
+      recalculateFxDisplay();
+    }
+
+    function computeBasicOp(a, op, b) {
+      if (op === "+") return a + b;
+      if (op === "-") return a - b;
+      if (op === "*") return a * b;
+      if (op === "/") return b !== 0 ? a / b : 0;
+      return b;
+    }
+
+    function recalculateFxDisplay() {
+      const amtInput = document.getElementById("fxLocalAmount");
+      const resEl = document.getElementById("fxUsdResult");
+      const prevEl = document.getElementById("fxExprPreview");
+      if (!amtInput || !resEl || !prevEl) return;
+
+      const currentVal = Number(amtInput.value || 0);
+      const rate = getFxRateOrDefault();
+      const effectiveLocal = (fxState.accumulator !== null && fxState.pendingOp)
+        ? computeBasicOp(fxState.accumulator, fxState.pendingOp, currentVal)
+        : currentVal;
+
+      const usd = rate > 0 ? effectiveLocal / rate : 0;
+      fxState.lastResultUsd = Number(usd.toFixed(2));
+      resEl.textContent = formatUSD(fxState.lastResultUsd);
+
+      const symOp = fxState.pendingOp === "*" ? "×" : fxState.pendingOp === "/" ? "÷" : fxState.pendingOp === "-" ? "−" : "+";
+      if (fxState.accumulator !== null && fxState.pendingOp) {
+        prevEl.textContent = `${fxState.accumulator.toLocaleString()} ${symOp} ${currentVal.toLocaleString()} = ${effectiveLocal.toLocaleString()} ${fxState.currency}`;
+      } else {
+        prevEl.textContent = `${effectiveLocal.toLocaleString()} ${fxState.currency} ÷ ${rate.toLocaleString()} = ${usd.toFixed(4)} USD`;
+      }
+    }
+
+    window.openFxCalcModal = (target) => {
+      fxState.targetField = target === "ingreso" ? "ingreso" : "gasto";
+      const badge = document.getElementById("fxTargetBadge");
+      const btnApply = document.getElementById("btnApplyFxModal");
+      if (badge) {
+        badge.textContent = fxState.targetField === "ingreso"
+          ? "Destino: Monto de Nuevo Ingreso (USD)"
+          : "Destino: Monto de Nuevo Gasto (USD)";
+      }
+      if (btnApply) {
+        btnApply.innerHTML = fxState.targetField === "ingreso"
+          ? `<i data-lucide="check" class="w-4 h-4"></i> Aplicar USD a Ingreso`
+          : `<i data-lucide="check" class="w-4 h-4"></i> Aplicar USD a Gasto`;
+      }
+      syncFxLabels();
+      document.getElementById("fxCalcModal").classList.remove("hidden");
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => document.getElementById("fxLocalAmount")?.focus(), 40);
+    };
+
+    window.closeFxCalcModal = () => {
+      document.getElementById("fxCalcModal").classList.add("hidden");
+    };
+
+    window.setFxCurrency = (curr) => {
+      const prevCurr = fxState.currency;
+      fxState.currency = curr;
+      const rateInput = document.getElementById("fxRate");
+      if (rateInput && prevCurr !== curr) {
+        const curRate = Number(rateInput.value);
+        if (!curRate || (prevCurr === "COP" && curRate === 4300) || (prevCurr === "VES" && curRate === 46.5)) {
+          rateInput.value = curr === "COP" ? "4300" : "46.5";
+        }
+      }
+      syncFxLabels();
+    };
+
+    window.fxOperator = (op) => {
+      const amtInput = document.getElementById("fxLocalAmount");
+      if (!amtInput) return;
+      const val = Number(amtInput.value || 0);
+
+      if (fxState.accumulator !== null && fxState.pendingOp) {
+        fxState.accumulator = computeBasicOp(fxState.accumulator, fxState.pendingOp, val);
+      } else {
+        fxState.accumulator = val;
+      }
+      fxState.pendingOp = op;
+      amtInput.value = "";
+      amtInput.focus();
+      recalculateFxDisplay();
+    };
+
+    window.fxEvaluate = () => {
+      const amtInput = document.getElementById("fxLocalAmount");
+      if (!amtInput) return;
+      const val = Number(amtInput.value || 0);
+      const totalLocal = (fxState.accumulator !== null && fxState.pendingOp)
+        ? computeBasicOp(fxState.accumulator, fxState.pendingOp, val)
+        : val;
+
+      fxState.accumulator = null;
+      fxState.pendingOp = null;
+      amtInput.value = Number(totalLocal.toFixed(2)) || "";
+      recalculateFxDisplay();
+    };
+
+    window.fxClear = () => {
+      fxState.accumulator = null;
+      fxState.pendingOp = null;
+      fxState.lastResultUsd = 0;
+      const amtInput = document.getElementById("fxLocalAmount");
+      if (amtInput) amtInput.value = "";
+      recalculateFxDisplay();
+    };
+
+    window.applyFxModalResult = () => {
+      recalculateFxDisplay();
+      const amountUsd = fxState.lastResultUsd;
+      if (!amountUsd || amountUsd <= 0) {
+        return showToast("Ingresa un monto y tasa válidos para convertir a USD", true);
+      }
+      const localVal = Number(document.getElementById("fxLocalAmount")?.value || 0);
+      const rate = getFxRateOrDefault();
+      const noteText = localVal > 0
+        ? `Conv. ${localVal.toLocaleString()} ${fxState.currency} @ ${rate.toLocaleString()}`
+        : `Conversión ${fxState.currency} a USD`;
+
+      if (fxState.targetField === "ingreso") {
+        const ingresoInput = document.getElementById("ingresoMonto");
+        const ingresoDesc = document.getElementById("ingresoDesc");
+        if (ingresoInput) ingresoInput.value = amountUsd.toFixed(2);
+        if (ingresoDesc && !ingresoDesc.value.trim()) ingresoDesc.value = noteText;
+        closeFxCalcModal();
+        ingresoInput?.focus();
+        showToast(`${formatUSD(amountUsd)} cargados en Ingreso`);
+      } else {
+        const gastoInput = document.getElementById("gastoMonto");
+        const gastoDesc = document.getElementById("gastoDesc");
+        if (gastoInput) gastoInput.value = amountUsd.toFixed(2);
+        if (gastoDesc && !gastoDesc.value.trim()) gastoDesc.value = noteText;
+        closeFxCalcModal();
+        gastoInput?.focus();
+        showToast(`${formatUSD(amountUsd)} cargados en Gasto`);
+      }
+    };
 
     // ==================== INICIALIZACIÓN ====================
     document.addEventListener("DOMContentLoaded", async () => {
@@ -829,7 +1287,9 @@
       document.getElementById("gastoFecha").value = today;
       document.getElementById("proyGastoFecha").value = today;
       document.getElementById("ingresoFecha").value = today;
+      document.getElementById("fechaAsignacionDirecta").value = today;
       syncCatFechaFijoVisibility();
+      syncFxLabels();
 
       setupInlinePWA();
       setupInlineServiceWorker();
@@ -1020,6 +1480,7 @@
 
         subscribeToPeriod(currentPeriod);
         subscribeToProjects();
+        subscribeToRepositorios();
       } catch (err) {
         console.error("Error inicializando Firebase:", err);
         updateConnectionUI(false, "Error de conexión");
@@ -1070,6 +1531,31 @@
       });
     }
 
+    function subscribeToRepositorios() {
+      if (!db) return;
+      if (unsubscribeRepositorios) unsubscribeRepositorios();
+
+      const repoRef = ref(db, `presupuesto_pareja/repositorios_globales`);
+      unsubscribeRepositorios = onValue(repoRef, (snapshot) => {
+        state.repositorios = snapshot.val() || {};
+        renderRepositorioSelects();
+        renderRepositorios();
+        renderIngresosList();
+        renderHistorial();
+        renderGastosRegistroList();
+        renderProyectos();
+        if (activeCategoryModalId && state.categorias[activeCategoryModalId]) {
+          renderCategoryModalContent(activeCategoryModalId);
+        }
+        if (!document.getElementById("ingresosModal").classList.contains("hidden")) {
+          renderIngresosModalContent();
+        }
+        if (window.lucide) lucide.createIcons();
+      }, (error) => {
+        console.error("Error leyendo repositorios:", error);
+      });
+    }
+
     // ==================== RENDERIZADO INTEGRAL ====================
     function renderAll() {
       renderDashboardKPIs();
@@ -1081,6 +1567,7 @@
       renderGastosRegistroList();
       renderIngresosList();
       renderProyectos();
+      renderRepositorios();
       if (window.lucide) lucide.createIcons();
     }
 
@@ -1342,6 +1829,7 @@
               ${proyBadge}
               <span>•</span>
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${g.usuario}</span>
+              ${repoTag(g)}
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -1373,6 +1861,21 @@
       document.getElementById("gastoProyecto").innerHTML = `<option value="">Sin proyecto imputado</option>${proyOptionsHtml}`;
       document.getElementById("proyGastoProyecto").innerHTML = `<option value="">Selecciona proyecto...</option>${proyOptionsHtml}`;
       document.getElementById("editGastoProyecto").innerHTML = `<option value="">Sin proyecto imputado</option>${proyOptionsHtml}`;
+      renderRepositorioSelects();
+    }
+
+    function renderRepositorioSelects() {
+      const optionsHtml = Object.entries(state.repositorios)
+        .map(([id, r]) => `<option value="${id}">${escapeHtml(r.nombre)}</option>`)
+        .join("");
+
+      ["ingresoRepositorio", "editIngresoRepositorio", "gastoRepositorio", "proyGastoRepositorio", "editGastoRepositorio"].forEach((elId) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = `<option value="">Sin repositorio</option>${optionsHtml}`;
+        if (prev && state.repositorios[prev]) el.value = prev;
+      });
     }
 
     function renderCategoriasConfig() {
@@ -1428,7 +1931,7 @@
         <div class="py-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
             <p class="font-medium text-slate-200 truncate">${g.desc}</p>
-            <p class="text-[11px] text-slate-400">${g.fecha} • <span class="text-emerald-400">${g.categoriaNombre || state.categorias[g.categoriaId]?.nombre || "General"}</span>${proyTag} • ${g.usuario}</p>
+            <p class="text-[11px] text-slate-400">${g.fecha} • <span class="text-emerald-400">${g.categoriaNombre || state.categorias[g.categoriaId]?.nombre || "General"}</span>${proyTag} • ${g.usuario}${repoTag(g)}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-bold text-rose-400">-${formatUSD(g.monto)}</span>
@@ -1461,7 +1964,7 @@
         <div class="py-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
             <p class="font-medium text-slate-200 truncate">${i.desc}</p>
-            <p class="text-[11px] text-slate-400">${i.fecha} • ${i.categoria} • ${i.usuario}</p>
+            <p class="text-[11px] text-slate-400">${i.fecha} • ${i.categoria} • ${i.usuario}${repoTag(i)}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-bold text-emerald-400">+${formatUSD(i.monto)}</span>
@@ -1504,7 +2007,7 @@
           <div class="py-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-slate-100 truncate">${g.desc}</p>
-              <p class="text-[11px] text-slate-400">${g.fecha}${proyTag} • <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${g.usuario}</span></p>
+              <p class="text-[11px] text-slate-400">${g.fecha}${proyTag} • <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${g.usuario}</span>${repoTag(g)}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span class="text-sm font-bold text-rose-400">-${formatUSD(g.monto)}</span>
@@ -1539,7 +2042,7 @@
           <div class="py-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-slate-100 truncate">${i.desc}</p>
-              <p class="text-[11px] text-slate-400">${i.fecha} • <span class="text-emerald-400">${i.categoria}</span> • ${i.usuario}</p>
+              <p class="text-[11px] text-slate-400">${i.fecha} • <span class="text-emerald-400">${i.categoria}</span> • ${i.usuario}${repoTag(i)}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span class="text-sm font-bold text-emerald-400">+${formatUSD(i.monto)}</span>
@@ -1566,8 +2069,61 @@
       const excedenteIngresos = Math.max(0, totalIngresos - totalPresupuestado);
       const sobranteDisponible = Math.max(0, (reservaNoGastada + excedenteIngresos) - totalAsignadoMes);
 
-      document.getElementById("sobranteTotalDisplay").textContent = formatUSD(sobranteDisponible);
-      document.getElementById("montoTransferirProyecto").max = sobranteDisponible;
+      const sobranteEl = document.getElementById("sobranteTotalDisplay");
+      if (sobranteEl) sobranteEl.textContent = formatUSD(sobranteDisponible);
+      const montoTransfEl = document.getElementById("montoTransferirProyecto");
+      if (montoTransfEl) montoTransfEl.max = sobranteDisponible;
+
+      const entries = Object.entries(state.proyectos);
+      const totalAcumuladoProyectos = entries.reduce((acc, [, p]) => acc + Number(p.acumulado || 0), 0);
+      const totalObjetivoProyectos = entries.reduce((acc, [, p]) => acc + Number(p.objetivo || 0), 0);
+      const totalFaltanteProyectos = Math.max(0, totalObjetivoProyectos - totalAcumuladoProyectos);
+
+      const totProyEl = document.getElementById("totalDineroProyectosDisplay");
+      if (totProyEl) totProyEl.textContent = formatUSD(totalAcumuladoProyectos);
+      const objProyEl = document.getElementById("totalObjetivoProyectosDisplay");
+      if (objProyEl) objProyEl.textContent = formatUSD(totalObjetivoProyectos);
+      const faltProyEl = document.getElementById("totalFaltanteProyectosDisplay");
+      if (faltProyEl) faltProyEl.textContent = formatUSD(totalFaltanteProyectos);
+
+      // Gráfico de dona de distribución de dinero en proyectos
+      const donaCanvas = document.getElementById("chartProyectosDona");
+      if (donaCanvas) {
+        const activeProys = entries.filter(([, p]) => Number(p.acumulado || 0) > 0);
+        const ctxDona = donaCanvas.getContext("2d");
+        if (chartProyectosDonaInstance) chartProyectosDonaInstance.destroy();
+        chartProyectosDonaInstance = new Chart(ctxDona, {
+          type: "doughnut",
+          data: {
+            labels: activeProys.length ? activeProys.map(([, p]) => p.nombre) : ["Sin fondos acumulados"],
+            datasets: [{
+              data: activeProys.length ? activeProys.map(([, p]) => Number(p.acumulado || 0)) : [1],
+              backgroundColor: activeProys.length
+                ? ["#10b981", "#38bdf8", "#f59e0b", "#a855f7", "#ec4899", "#6366f1", "#14b8a6"]
+                : ["#1e293b"],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "62%",
+            plugins: {
+              legend: { position: "bottom", labels: { color: "#cbd5e1", font: { size: 11 } } },
+              tooltip: {
+                enabled: activeProys.length > 0,
+                callbacks: {
+                  label: (c) => {
+                    const v = Number(c.parsed || 0);
+                    const pct = totalAcumuladoProyectos > 0 ? (v / totalAcumuladoProyectos) * 100 : 0;
+                    return `${c.label}: ${formatUSD(v)} (${pct.toFixed(1)}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
 
       // Calcular gastos imputados por proyecto en el período actual
       const imputadoPorProyectoMes = {};
@@ -1577,10 +2133,17 @@
         }
       });
 
-      const entries = Object.entries(state.proyectos);
       const select = document.getElementById("selectProyectoDestino");
-      select.innerHTML = `<option value="">Selecciona Proyecto Destino...</option>` +
-        entries.map(([id, p]) => `<option value="${id}">${p.nombre} (Falta ${formatUSD(Math.max(0, p.objetivo - (p.acumulado || 0)))})</option>`).join("");
+      if (select) {
+        select.innerHTML = `<option value="">Selecciona Proyecto Destino...</option>` +
+          entries.map(([id, p]) => `<option value="${id}">${p.nombre} (Falta ${formatUSD(Math.max(0, p.objetivo - (p.acumulado || 0)))})</option>`).join("");
+      }
+
+      const selectAsignacionDirecta = document.getElementById("selectProyectoAsignacionDirecta");
+      if (selectAsignacionDirecta) {
+        selectAsignacionDirecta.innerHTML = `<option value="">Selecciona Proyecto Destino...</option>` +
+          entries.map(([id, p]) => `<option value="${id}">${p.nombre} (Acum: ${formatUSD(p.acumulado || 0)})</option>`).join("");
+      }
 
       const selectDevolver = document.getElementById("selectProyectoDevolver");
       if (selectDevolver) {
@@ -1621,7 +2184,7 @@
               <div class="py-2 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <p class="font-medium text-slate-200 truncate">${g.desc}</p>
-                  <p class="text-[11px] text-slate-400">${g.fecha} • <span class="text-sky-400 font-semibold">${pName}</span> • <span class="text-emerald-400">${cName}</span> • ${g.usuario}</p>
+                  <p class="text-[11px] text-slate-400">${g.fecha} • <span class="text-sky-400 font-semibold">${pName}</span> • <span class="text-emerald-400">${cName}</span> • ${g.usuario}${repoTag(g)}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <span class="font-bold text-rose-400">-${formatUSD(g.monto)}</span>
@@ -1639,6 +2202,7 @@
       }
 
       const grid = document.getElementById("proyectosGrid");
+      if (!grid) return;
       if (entries.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-slate-900 border border-dashed border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
           Crea tu primer proyecto o meta compartida.
@@ -1684,6 +2248,174 @@
       }).join("");
     }
 
+    const REPO_COLORS = ["#10b981", "#38bdf8", "#f59e0b", "#a855f7", "#ec4899", "#6366f1", "#14b8a6", "#f43f5e", "#84cc16", "#06b6d4"];
+
+    function computeRepoBalancesMap() {
+      const acc = {};
+      const bucket = (id) => {
+        const key = id && state.repositorios[id] ? id : "__none__";
+        if (!acc[key]) acc[key] = { ing: 0, gas: 0, cIng: 0, cGas: 0 };
+        return acc[key];
+      };
+      Object.values(state.ingresos).forEach((i) => {
+        const b = bucket(i.repositorioId);
+        b.ing += Number(i.monto || 0);
+        b.cIng += 1;
+      });
+      Object.values(state.gastos).forEach((g) => {
+        const b = bucket(g.repositorioId);
+        b.gas += Number(g.monto || 0);
+        b.cGas += 1;
+      });
+      return acc;
+    }
+
+    function renderRepositorios() {
+      const listEl = document.getElementById("repositoriosList");
+      if (!listEl) return;
+
+      const acc = computeRepoBalancesMap();
+
+      const rows = Object.entries(state.repositorios).map(([id, r], idx) => {
+        const b = acc[id] || { ing: 0, gas: 0, cIng: 0, cGas: 0 };
+        const included = isRepoIncludedInBalance(id);
+        return {
+          id,
+          nombre: r.nombre,
+          ...b,
+          saldo: b.ing - b.gas,
+          included,
+          color: REPO_COLORS[idx % REPO_COLORS.length],
+          editable: true
+        };
+      });
+      const none = acc["__none__"];
+      if (none && (none.cIng + none.cGas) > 0) {
+        rows.push({
+          id: "__none__",
+          nombre: "Sin repositorio",
+          ...none,
+          saldo: none.ing - none.gas,
+          included: isRepoIncludedInBalance("__none__"),
+          color: "#64748b",
+          editable: false
+        });
+      }
+
+      // Totales y Balance Neto excluyendo repositorios seleccionados con el "ojito"
+      const activeRows = rows.filter((r) => r.included);
+      const totalIngresos = activeRows.reduce((a, r) => a + Number(r.ing || 0), 0);
+      const totalGastos = activeRows.reduce((a, r) => a + Number(r.gas || 0), 0);
+      const balanceNeto = totalIngresos - totalGastos;
+
+      document.getElementById("repoTotalIngresos").textContent = formatUSD(totalIngresos);
+      document.getElementById("repoTotalGastos").textContent = formatUSD(totalGastos);
+      const balEl = document.getElementById("repoBalanceNeto");
+      balEl.textContent = formatUSD(balanceNeto);
+      balEl.className = `text-sm sm:text-lg font-bold mt-0.5 ${balanceNeto >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+      const excludedCount = rows.filter((r) => !r.included).length;
+      document.getElementById("repoPeriodLabel").textContent =
+        excludedCount > 0
+          ? `Período ${currentPeriod} • ${excludedCount} excluido(s) del balance`
+          : `Período ${currentPeriod}`;
+
+      if (rows.length === 0) {
+        listEl.innerHTML = `<p class="py-4 text-center text-xs text-slate-500">Aún no has creado repositorios. Crea el primero arriba (ej. Banco de Venezuela).</p>`;
+      } else {
+        listEl.innerHTML = rows.map((r) => {
+          const positivo = r.saldo >= 0;
+          const pct = r.included && balanceNeto > 0 && r.saldo > 0 ? (r.saldo / balanceNeto) * 100 : 0;
+          const eyeIcon = r.included ? "eye" : "eye-off";
+          const eyeTitle = r.included
+            ? "Incluido en el balance (toca para excluir)"
+            : "Excluido del balance (toca para reincorporar)";
+          const eyeClass = r.included
+            ? "text-emerald-400 hover:text-emerald-300 bg-emerald-500/10"
+            : "text-amber-400 hover:text-amber-300 bg-amber-500/15";
+
+          const actions = `
+            <button type="button" onclick="toggleRepoBalanceExclusion('${r.id}')" title="${eyeTitle}" class="${eyeClass} p-1.5 rounded-lg transition">
+              <i data-lucide="${eyeIcon}" class="w-4 h-4"></i>
+            </button>
+            ${r.editable ? `
+              <button type="button" onclick="editRepositorio('${r.id}')" title="Editar repositorio" class="text-slate-400 hover:text-sky-400 p-1.5 rounded-lg bg-slate-800/80 transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="deleteRepositorio('${r.id}')" title="Eliminar repositorio" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg bg-slate-800/80 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            ` : ""}`;
+
+          return `
+            <div class="py-3 space-y-1.5 ${r.included ? "" : "opacity-60"}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background:${r.included ? r.color : "#475569"}"></span>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-slate-100 truncate">
+                      ${escapeHtml(r.nombre)}
+                      ${!r.included ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-medium">Excluido</span>` : ""}
+                    </p>
+                    <p class="text-[11px] text-slate-400">
+                      <span class="text-emerald-400">+${formatUSD(r.ing)}</span> •
+                      <span class="text-rose-400">-${formatUSD(r.gas)}</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="text-right mr-1">
+                    <p class="font-bold ${positivo ? "text-slate-100" : "text-rose-400"}">${formatUSD(r.saldo)}</p>
+                    <p class="text-[11px] font-semibold text-slate-300">${!r.included ? "Fuera de balance" : positivo ? pct.toFixed(1) + "%" : "Saldo negativo"}</p>
+                  </div>
+                  ${actions}
+                </div>
+              </div>
+              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full transition-all duration-500" style="width:${r.included ? Math.min(100, pct) : 0}%; background:${r.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const chartRows = rows.filter((r) => r.included && r.saldo > 0);
+      const hasData = chartRows.length > 0;
+      const canvas = document.getElementById("chartRepositorios");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (chartRepositoriosInstance) chartRepositoriosInstance.destroy();
+      chartRepositoriosInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: hasData ? chartRows.map((r) => r.nombre) : ["Sin saldo"],
+          datasets: [{
+            data: hasData ? chartRows.map((r) => r.saldo) : [1],
+            backgroundColor: hasData ? chartRows.map((r) => r.color) : ["#1e293b"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#cbd5e1", font: { size: 11 } } },
+            tooltip: {
+              enabled: hasData,
+              callbacks: {
+                label: (c) => {
+                  const v = Number(c.parsed || 0);
+                  const p = balanceNeto > 0 ? (v / balanceNeto) * 100 : 0;
+                  return `${c.label}: ${formatUSD(v)} (${p.toFixed(1)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
     // ==================== EVENTOS Y ACCIONES FIREBASE ====================
     function syncCatFechaFijoVisibility() {
       const isFijo = document.getElementById("catTipo").value === "Gasto Fijo";
@@ -1704,6 +2436,12 @@
     }
 
     function bindEvents() {
+      document.getElementById("fxLocalAmount")?.addEventListener("input", recalculateFxDisplay);
+      document.getElementById("fxRate")?.addEventListener("input", recalculateFxDisplay);
+      document.getElementById("fxCalcModal")?.addEventListener("click", (e) => {
+        if (e.target.id === "fxCalcModal") closeFxCalcModal();
+      });
+
       document.getElementById("periodSelector").addEventListener("change", (e) => {
         currentPeriod = e.target.value;
         subscribeToPeriod(currentPeriod);
@@ -1765,7 +2503,8 @@
           proyectoNombre: proyObj ? proyObj.nombre : null,
           monto: newMonto,
           usuario: document.getElementById("editGastoUsuario").value,
-          desc: document.getElementById("editGastoDesc").value.trim()
+          desc: document.getElementById("editGastoDesc").value.trim(),
+          ...getRepoFields("editGastoRepositorio")
         };
 
         await update(ref(db, `presupuesto_pareja/${currentPeriod}/gastos/${gastoId}`), updatedGasto);
@@ -1805,12 +2544,16 @@
         if (!ensureDb()) return;
 
         const ingresoId = document.getElementById("editIngresoId").value;
+        const editRepoId = document.getElementById("editIngresoRepositorio").value || null;
+        const editRepoObj = editRepoId ? state.repositorios[editRepoId] : null;
         const updatedIngreso = {
           fecha: document.getElementById("editIngresoFecha").value,
           categoria: document.getElementById("editIngresoCategoria").value,
           monto: Number(document.getElementById("editIngresoMonto").value),
           usuario: document.getElementById("editIngresoUsuario").value,
-          desc: document.getElementById("editIngresoDesc").value.trim()
+          desc: document.getElementById("editIngresoDesc").value.trim(),
+          repositorioId: editRepoId,
+          repositorioNombre: editRepoObj ? editRepoObj.nombre : null
         };
 
         await update(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos/${ingresoId}`), updatedIngreso);
@@ -1947,7 +2690,8 @@
           proyectoNombre: proyObj ? proyObj.nombre : null,
           monto,
           usuario: document.getElementById("gastoUsuario").value,
-          desc: document.getElementById("gastoDesc").value.trim()
+          desc: document.getElementById("gastoDesc").value.trim(),
+          ...getRepoFields("gastoRepositorio")
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
@@ -1987,7 +2731,8 @@
           proyectoNombre: proyObj.nombre,
           monto,
           usuario: document.getElementById("proyGastoUsuario").value,
-          desc: document.getElementById("proyGastoDesc").value.trim()
+          desc: document.getElementById("proyGastoDesc").value.trim(),
+          ...getRepoFields("proyGastoRepositorio")
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gastoData);
@@ -2004,19 +2749,121 @@
         e.preventDefault();
         if (!ensureDb()) return;
 
+        const ingresoRepoId = document.getElementById("ingresoRepositorio").value || null;
+        const ingresoRepoObj = ingresoRepoId ? state.repositorios[ingresoRepoId] : null;
+
         const ingresoData = {
           fecha: document.getElementById("ingresoFecha").value,
           categoria: document.getElementById("ingresoCategoria").value,
           monto: Number(document.getElementById("ingresoMonto").value),
           usuario: document.getElementById("ingresoUsuario").value,
-          desc: document.getElementById("ingresoDesc").value.trim()
+          desc: document.getElementById("ingresoDesc").value.trim(),
+          repositorioId: ingresoRepoId,
+          repositorioNombre: ingresoRepoObj ? ingresoRepoObj.nombre : null
         };
 
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos`), ingresoData);
         document.getElementById("ingresoMonto").value = "";
         document.getElementById("ingresoDesc").value = "";
-        showToast("Ingreso registrado correctamente");
+        showToast(ingresoRepoObj ? `Ingreso registrado en ${ingresoRepoObj.nombre}` : "Ingreso registrado correctamente");
       });
+
+      document.getElementById("formRepositorio").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!ensureDb()) return;
+
+        const editId = document.getElementById("repoEditId").value;
+        const nombre = document.getElementById("repoNombre").value.trim();
+        if (!nombre) return showToast("El nombre es obligatorio", true);
+
+        const duplicado = Object.entries(state.repositorios).some(
+          ([id, r]) => id !== editId && String(r.nombre || "").trim().toLowerCase() === nombre.toLowerCase()
+        );
+        if (duplicado) return showToast("Ya existe un repositorio con ese nombre", true);
+
+        if (editId) {
+          await update(ref(db, `presupuesto_pareja/repositorios_globales/${editId}`), { nombre });
+
+          // Propagar nuevo nombre en movimientos del período actual para mantener coherencia visual
+          const periodUpdates = {};
+          Object.entries(state.ingresos).forEach(([ingId, ing]) => {
+            if (ing.repositorioId === editId) {
+              periodUpdates[`ingresos/${ingId}/repositorioNombre`] = nombre;
+            }
+          });
+          Object.entries(state.gastos).forEach(([gasId, gas]) => {
+            if (gas.repositorioId === editId) {
+              periodUpdates[`gastos/${gasId}/repositorioNombre`] = nombre;
+            }
+          });
+
+          const rawMonto = document.getElementById("repoMonto").value;
+          if (rawMonto !== "" && !Number.isNaN(Number(rawMonto))) {
+            const targetSaldo = Number(Number(rawMonto).toFixed(2));
+            const acc = computeRepoBalancesMap()[editId] || { ing: 0, gas: 0 };
+            const currentSaldo = Number((acc.ing - acc.gas).toFixed(2));
+            const diff = Number((targetSaldo - currentSaldo).toFixed(2));
+            const todayStr = new Date().toISOString().slice(0, 10);
+
+            if (Math.abs(diff) >= 0.01) {
+              if (diff > 0) {
+                const newIngRef = push(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos`));
+                periodUpdates[`ingresos/${newIngRef.key}`] = {
+                  fecha: todayStr,
+                  categoria: "Salario / Otros",
+                  monto: diff,
+                  usuario: "Compartido",
+                  desc: `Ajuste de saldo repositorio (${nombre})`,
+                  repositorioId: editId,
+                  repositorioNombre: nombre,
+                  ajusteRepositorio: true
+                };
+              } else {
+                const absDiff = Math.abs(diff);
+                const catEntries = Object.entries(state.categorias);
+                const firstCatId = catEntries.length > 0 ? catEntries[0][0] : "ajuste_repo";
+                const firstCatObj = catEntries.length > 0 ? catEntries[0][1] : null;
+                const firstCatName = firstCatObj ? firstCatObj.nombre : "Ajuste Repositorio";
+
+                const newGasRef = push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`));
+                periodUpdates[`gastos/${newGasRef.key}`] = {
+                  fecha: todayStr,
+                  categoriaId: firstCatId,
+                  categoriaNombre: firstCatName,
+                  proyectoId: null,
+                  proyectoNombre: null,
+                  monto: absDiff,
+                  usuario: "Compartido",
+                  desc: `Ajuste de saldo repositorio (${nombre})`,
+                  repositorioId: editId,
+                  repositorioNombre: nombre,
+                  ajusteRepositorio: true
+                };
+
+                if (firstCatObj) {
+                  const nextCatGastado = Number((Number(firstCatObj.gastado || 0) + absDiff).toFixed(2));
+                  periodUpdates[`categorias/${firstCatId}/gastado`] = nextCatGastado;
+                }
+              }
+            }
+          }
+
+          if (Object.keys(periodUpdates).length > 0) {
+            await update(ref(db, `presupuesto_pareja/${currentPeriod}`), periodUpdates);
+          }
+
+          showToast("Repositorio actualizado");
+        } else {
+          await push(ref(db, `presupuesto_pareja/repositorios_globales`), {
+            nombre,
+            creado: new Date().toISOString().slice(0, 10)
+          });
+          showToast("Repositorio creado");
+        }
+        resetRepositorioForm();
+      });
+
+      document.getElementById("btnCancelRepoEdit").addEventListener("click", resetRepositorioForm);
 
       document.getElementById("formProyecto").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -2044,18 +2891,52 @@
         if (monto > maxSobrante + 0.01) return showToast("El monto excede el sobrante disponible", true);
 
         const proy = state.proyectos[proyId];
-        const nuevoAcumulado = Number(proy.acumulado || 0) + monto;
+        const nuevoAcumulado = Number((Number(proy.acumulado || 0) + monto).toFixed(2));
 
         await update(ref(db, `presupuesto_pareja/proyectos_globales/${proyId}`), { acumulado: nuevoAcumulado });
         await push(ref(db, `presupuesto_pareja/${currentPeriod}/asignaciones`), {
           fecha: new Date().toISOString().slice(0, 10),
           proyectoId: proyId,
           proyectoNombre: proy.nombre,
-          monto
+          monto,
+          origen: "sobrante_motor",
+          esIngreso: false
         });
 
         document.getElementById("montoTransferirProyecto").value = "";
         showToast(`¡${formatUSD(monto)} asignados a ${proy.nombre}!`);
+      });
+
+      // Asignación directa a proyecto: sin límite de sobrante y sin registrar como ingreso
+      document.getElementById("btnAsignarDirectoProyecto").addEventListener("click", async () => {
+        if (!ensureDb()) return;
+        const proyId = document.getElementById("selectProyectoAsignacionDirecta").value;
+        const monto = Number(document.getElementById("montoAsignacionDirecta").value);
+        const fecha = document.getElementById("fechaAsignacionDirecta").value || new Date().toISOString().slice(0, 10);
+        const nota = document.getElementById("notaAsignacionDirecta").value.trim();
+
+        if (!proyId) return showToast("Selecciona un proyecto destino", true);
+        if (!monto || monto <= 0) return showToast("Ingresa un monto válido a asignar", true);
+
+        const proy = state.proyectos[proyId];
+        if (!proy) return showToast("Proyecto no encontrado", true);
+
+        const nuevoAcumulado = Number((Number(proy.acumulado || 0) + monto).toFixed(2));
+        await update(ref(db, `presupuesto_pareja/proyectos_globales/${proyId}`), { acumulado: nuevoAcumulado });
+
+        await push(ref(db, `presupuesto_pareja/${currentPeriod}/asignaciones`), {
+          fecha,
+          proyectoId: proyId,
+          proyectoNombre: proy.nombre,
+          monto,
+          nota: nota || "Asignación directa a proyecto",
+          origen: "asignacion_directa",
+          esIngreso: false
+        });
+
+        document.getElementById("montoAsignacionDirecta").value = "";
+        document.getElementById("notaAsignacionDirecta").value = "";
+        showToast(`Asignados ${formatUSD(monto)} a ${proy.nombre} (no contado como ingreso)`);
       });
 
       document.getElementById("btnDevolverAlPresupuesto").addEventListener("click", async () => {
@@ -2083,7 +2964,8 @@
           proyectoId: proyId,
           proyectoNombre: proy.nombre,
           monto: -monto,
-          tipo: "devolucion_presupuesto"
+          tipo: "devolucion_presupuesto",
+          esIngreso: false
         });
 
         document.getElementById("montoDevolverPresupuesto").value = "";
@@ -2121,7 +3003,8 @@
           origenNombre: proyOrigen.nombre,
           destinoId,
           destinoNombre: proyDestino.nombre,
-          monto
+          monto,
+          esIngreso: false
         });
 
         document.getElementById("montoTransferEntreProyectos").value = "";
@@ -2139,22 +3022,91 @@
         btn.classList.toggle("text-emerald-400", active);
         btn.classList.toggle("text-slate-400", !active);
       });
+      if (tabName === "proyectos") {
+        renderProyectos();
+        if (window.lucide) lucide.createIcons();
+      }
+      if (tabName === "movimientos") {
+        recalculateFxDisplay();
+        if (window.lucide) lucide.createIcons();
+      }
     };
 
     window.toggleMoveForm = (type) => {
       const isGasto = type === "gasto";
+      const isIngreso = type === "ingreso";
+      const isRepo = type === "repositorios";
+
       document.getElementById("formGasto").classList.toggle("hidden", !isGasto);
       document.getElementById("gastosRegistradosBox").classList.toggle("hidden", !isGasto);
-      document.getElementById("formIngreso").classList.toggle("hidden", isGasto);
-      document.getElementById("ingresosRegistradosBox").classList.toggle("hidden", isGasto);
+      document.getElementById("formIngreso").classList.toggle("hidden", !isIngreso);
+      document.getElementById("ingresosRegistradosBox").classList.toggle("hidden", !isIngreso);
+      document.getElementById("repositoriosPanel").classList.toggle("hidden", !isRepo);
+
+      const base = "py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight transition";
+      const inactive = `${base} text-slate-400 hover:text-slate-200`;
 
       document.getElementById("subTabGasto").className = isGasto
-        ? "py-3 rounded-xl font-semibold text-sm bg-rose-500/20 text-rose-400 border border-rose-500/40 transition"
-        : "py-3 rounded-xl font-semibold text-sm text-slate-400 hover:text-slate-200 transition";
+        ? `${base} bg-rose-500/20 text-rose-400 border border-rose-500/40`
+        : inactive;
 
-      document.getElementById("subTabIngreso").className = !isGasto
-        ? "py-3 rounded-xl font-semibold text-sm bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition"
-        : "py-3 rounded-xl font-semibold text-sm text-slate-400 hover:text-slate-200 transition";
+      document.getElementById("subTabIngreso").className = isIngreso
+        ? `${base} bg-emerald-500/20 text-emerald-400 border border-emerald-500/40`
+        : inactive;
+
+      document.getElementById("subTabRepositorios").className = isRepo
+        ? `${base} bg-sky-500/20 text-sky-400 border border-sky-500/40`
+        : inactive;
+
+      if (isRepo) {
+        renderRepositorios();
+        if (window.lucide) lucide.createIcons();
+      }
+    };
+
+    window.toggleProySubTab = (subName) => {
+      const isResumen = subName === "resumen";
+      const isMov = subName === "movimientos";
+      const isGastos = subName === "gastos";
+
+      document.getElementById("proyPanelResumen").classList.toggle("hidden", !isResumen);
+      document.getElementById("proyPanelMovimientos").classList.toggle("hidden", !isMov);
+      document.getElementById("proyPanelGastos").classList.toggle("hidden", !isGastos);
+
+      const base = "py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight transition";
+      const inactive = `${base} text-slate-400 hover:text-slate-200`;
+
+      document.getElementById("subTabProyResumen").className = isResumen
+        ? `${base} bg-emerald-500/20 text-emerald-400 border border-emerald-500/40`
+        : inactive;
+
+      document.getElementById("subTabProyMovimientos").className = isMov
+        ? `${base} bg-sky-500/20 text-sky-400 border border-sky-500/40`
+        : inactive;
+
+      document.getElementById("subTabProyGastos").className = isGastos
+        ? `${base} bg-rose-500/20 text-rose-400 border border-rose-500/40`
+        : inactive;
+
+      renderProyectos();
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.toggleRepoBalanceExclusion = (repoId) => {
+      const excluded = getExcludedRepoIds();
+      const idx = excluded.indexOf(repoId);
+      let nowExcluded = false;
+      if (idx >= 0) {
+        excluded.splice(idx, 1);
+        nowExcluded = false;
+      } else {
+        excluded.push(repoId);
+        nowExcluded = true;
+      }
+      setExcludedRepoIds(excluded);
+      renderRepositorios();
+      if (window.lucide) lucide.createIcons();
+      showToast(nowExcluded ? "Repositorio excluido del Balance Neto" : "Repositorio reincorporado al Balance Neto");
     };
 
     window.openCategoryExpensesModal = (catId) => {
@@ -2188,6 +3140,9 @@
       document.getElementById("editGastoMonto").value = g.monto || "";
       document.getElementById("editGastoUsuario").value = g.usuario || "Compartido";
       document.getElementById("editGastoDesc").value = g.desc || "";
+      renderRepositorioSelects();
+      document.getElementById("editGastoRepositorio").value =
+        (g.repositorioId && state.repositorios[g.repositorioId]) ? g.repositorioId : "";
       document.getElementById("editGastoModal").classList.remove("hidden");
       if (window.lucide) lucide.createIcons();
     };
@@ -2201,6 +3156,9 @@
       document.getElementById("editIngresoMonto").value = i.monto || "";
       document.getElementById("editIngresoUsuario").value = i.usuario || "Compartido";
       document.getElementById("editIngresoDesc").value = i.desc || "";
+      renderRepositorioSelects();
+      document.getElementById("editIngresoRepositorio").value =
+        (i.repositorioId && state.repositorios[i.repositorioId]) ? i.repositorioId : "";
       document.getElementById("editIngresoModal").classList.remove("hidden");
       if (window.lucide) lucide.createIcons();
     };
@@ -2260,6 +3218,34 @@
       showToast("Ingreso eliminado");
     };
 
+    window.editRepositorio = (id) => {
+      const r = state.repositorios[id];
+      if (!r) return;
+      const acc = computeRepoBalancesMap()[id] || { ing: 0, gas: 0 };
+      const saldoActual = Number((acc.ing - acc.gas).toFixed(2));
+
+      document.getElementById("repoEditId").value = id;
+      document.getElementById("repoEditOldSaldo").value = saldoActual;
+      document.getElementById("repoNombre").value = r.nombre || "";
+      document.getElementById("repoMontoContainer").classList.remove("hidden");
+      document.getElementById("repoMonto").value = saldoActual.toFixed(2);
+      document.getElementById("repoFormTitle").querySelector("span").textContent = `Editando: ${r.nombre}`;
+      document.getElementById("repoFormHelp").textContent = `Modifica el nombre o el monto/saldo del repositorio en ${currentPeriod} (actual: ${formatUSD(saldoActual)}).`;
+      document.getElementById("btnCancelRepoEdit").classList.remove("hidden");
+      document.getElementById("repoNombre").focus();
+    };
+
+    window.deleteRepositorio = async (id) => {
+      if (!ensureDb()) return;
+      const r = state.repositorios[id];
+      if (!r) return;
+      if (!confirm(`¿Eliminar el repositorio "${r.nombre}"? Los ingresos y gastos ya registrados no se borran: quedarán como "Sin repositorio".`)) return;
+      await remove(ref(db, `presupuesto_pareja/repositorios_globales/${id}`));
+      setExcludedRepoIds(getExcludedRepoIds().filter((x) => x !== id));
+      if (document.getElementById("repoEditId").value === id) resetRepositorioForm();
+      showToast("Repositorio eliminado");
+    };
+
     window.deleteProyecto = async (id) => {
       if (!ensureDb() || !confirm("¿Eliminar este proyecto?")) return;
       await remove(ref(db, `presupuesto_pareja/proyectos_globales/${id}`));
@@ -2267,6 +3253,34 @@
     };
 
     // ==================== UTILIDADES ====================
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function repoTag(ingreso) {
+      const r = ingreso.repositorioId ? state.repositorios[ingreso.repositorioId] : null;
+      return r ? ` • <span class="text-sky-400">${escapeHtml(r.nombre)}</span>` : "";
+    }
+
+    function getRepoFields(selectId) {
+      const id = document.getElementById(selectId).value || null;
+      const repo = id ? state.repositorios[id] : null;
+      return { repositorioId: id, repositorioNombre: repo ? repo.nombre : null };
+    }
+
+    function resetRepositorioForm() {
+      document.getElementById("formRepositorio").reset();
+      document.getElementById("repoEditId").value = "";
+      document.getElementById("repoEditOldSaldo").value = "";
+      document.getElementById("repoMontoContainer").classList.add("hidden");
+      document.getElementById("repoMonto").value = "";
+      document.getElementById("repoFormTitle").querySelector("span").textContent = "Nuevo Repositorio";
+      document.getElementById("repoFormHelp").textContent = "Cuentas o lugares donde guardas tu dinero. Ej.: Banco de Venezuela, Davivienda, Dólares efectivo, Pesos efectivo.";
+      document.getElementById("btnCancelRepoEdit").classList.add("hidden");
+    }
+
     function resetCategoryForm() {
       document.getElementById("formCategoria").reset();
       document.getElementById("catEditId").value = "";
