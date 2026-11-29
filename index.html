@@ -4572,7 +4572,22 @@
       showToast(txt);
       try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
       try { if ("Notification" in window && Notification.permission === "granted") new Notification("Lavadoras actualizado", { body: txt }); } catch (e) { /* notificación no disponible */ }
-      if (!c.remote && delta > 0) notifyPartner("ingreso", { monto: delta, categoria: "Alquiler Lavadoras", usuario: "Compartido", repo: c.repoNombre, desc: `Neto Lavarápido actualizado: total del mes ${formatUSD(c.neto)}` });
+      if (!c.remote && delta !== 0) lavNtfy(c, delta);
+    }
+
+    // Aviso ntfy a los dos celulares (el tuyo y el de tu pareja)
+    async function lavNtfy(c, delta) {
+      try {
+        const cfg = getNotifConfig();
+        if (!cfg.activo || !cfg.yo) return;
+        const base = await ensureNtfyBase();
+        if (!base) return;
+        const title = "Lavadoras: neto actualizado";
+        const msg = `${anMonthLabel(c.m, true)}: ${formatUSD(c.neto)} (${delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(delta))})`;
+        for (const n of [cfg.yo, getPartnerName(cfg.yo)].filter(Boolean)) {
+          await sendNtfy(ntfyTopicFor(base, n), title, msg, ["moneybag"]);
+        }
+      } catch (err) { console.error("No se pudo enviar el aviso ntfy de lavadoras:", err); }
     }
 
     // Avisa en el otro celular cuando el ingreso sincronizado cambia
