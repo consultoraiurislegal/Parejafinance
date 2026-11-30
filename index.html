@@ -4952,7 +4952,7 @@
     const CARD = "bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5";
     const BTN = "px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold";
     const BTNG = "w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-sm font-bold";
-    let ckTab = "menu", ckWeek = ckMonday(new Date()), ckDraft = [], ckForm = { nombre: "", tipo: "alm", por: 1, tags: [] }, unsubCk = null, ckSeeding = false, ckText = "";
+    let ckTab = "menu", ckWeek = ckMonday(new Date()), ckDraft = [], ckForm = { nombre: "", tipo: "alm", por: 1, tags: [] }, unsubCk = null, ckSeeding = false, ckText = "", ckPF = { ing: "", tie: "", mon: "USD" };
 
     function ckMonday(d) { const x = new Date(d); x.setHours(12); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); }
     const ckRef = (p = "") => ref(db, "presupuesto_pareja/cocina" + (p ? "/" + p : ""));
@@ -5023,17 +5023,19 @@
 
     function ckPreHtml() {
       const ings = Object.entries(CK.ing).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre));
-      const io = ings.map(([id, i]) => `<option value="${id}">${escapeHtml(i.nombre)} (${i.unidad})</option>`).join("");
-      const to = ckStores().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      const io = ings.map(([id, i]) => `<option value="${id}" ${id === ckPF.ing ? "selected" : ""}>${escapeHtml(i.nombre)} (${i.unidad})</option>`).join("");
+      const to = ckStores().map((t) => `<option value="${escapeHtml(t)}" ${t === ckPF.tie ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
       const list = ings.map(([id, i]) => {
         const ps = ckPrices(i);
-        const rows = ps.map((x, n) => `<div class="flex justify-between text-xs ${n === 0 ? "text-emerald-400 font-semibold" : "text-slate-400"}"><span>${escapeHtml(x.t)}</span><span>${ckUsd(x.p)}/${i.unidad} <span class="text-slate-600">${x.f || ""}</span></span></div>`).join("");
-        return `<div class="${CARD}"><div class="flex justify-between"><p class="font-semibold text-slate-100">${escapeHtml(i.nombre)}</p><button onclick="ckDel('ingredientes','${id}')" class="text-[11px] text-slate-500">Eliminar</button></div>${rows || '<p class="text-[11px] text-slate-500">Sin precios aún</p>'}</div>`;
+        const st = ckStores(), mp = {}; ps.forEach((x) => { mp[x.t] = x; });
+        const all = [...st, ...ps.map((x) => x.t).filter((t) => !st.includes(t))];
+        const rows = all.map((t) => ({ t, x: mp[t] })).sort((a, b) => (a.x ? a.x.p : 1e9) - (b.x ? b.x.p : 1e9)).map(({ t, x }, n) => `<button onclick="ckPick('${id}',${st.indexOf(t)})" class="w-full flex justify-between text-xs py-1 ${x ? (n === 0 ? "text-emerald-400 font-semibold" : "text-slate-300") : "text-slate-600"}"><span>${escapeHtml(t)}</span><span>${x ? `${ckUsd(x.p)}/${i.unidad} <span class="text-slate-600">${x.f || ""}</span>` : "+ agregar precio"}</span></button>`).join("");
+        return `<div class="${CARD}"><div class="flex justify-between"><p class="font-semibold text-slate-100">${escapeHtml(i.nombre)}</p><button onclick="ckDel('ingredientes','${id}')" class="text-[11px] text-slate-500">Eliminar</button></div>${rows}</div>`;
       }).join("");
       return `<div class="${CARD}"><p class="font-semibold text-slate-100">Registrar precio</p>
-        <select id="pIng" class="${INP}">${io}</select><select id="pTie" class="${INP}">${to}</select>
+        <select id="pIng" onchange="ckPFs()" class="${INP}">${io}</select><select id="pTie" onchange="ckPFs()" class="${INP}">${to}</select>
         <div class="flex gap-2"><input id="pPre" type="number" step="any" min="0" placeholder="Precio pagado" class="${INP}"><input id="pCan" type="number" step="any" min="0" placeholder="Cant. (kg/l/und)" class="${INP}"></div>
-        <div class="flex gap-2"><select id="pMon" onchange="document.getElementById('pTas').value=localStorage.getItem('ckFx_'+this.value)||''" class="${INP}"><option>USD</option><option>COP</option><option>Bs</option></select><input id="pTas" type="number" step="any" placeholder="Tasa por 1 USD" class="${INP}"></div>
+        <div class="flex gap-2"><select id="pMon" onchange="document.getElementById('pTas').value=localStorage.getItem('ckFx_'+this.value)||'';ckPFs()" class="${INP}">${["USD", "COP", "Bs"].map((m) => `<option ${m === ckPF.mon ? "selected" : ""}>${m}</option>`).join("")}</select><input id="pTas" type="number" step="any" value="${ckPF.mon !== "USD" ? localStorage.getItem("ckFx_" + ckPF.mon) || "" : ""}" placeholder="Tasa por 1 USD" class="${INP}"></div>
         <button onclick="ckPrice()" class="${BTNG}">Guardar precio</button>
         <div class="flex gap-2 pt-1"><input id="nIng" placeholder="Nuevo ingrediente" class="${INP}"><select id="nUni" class="${INP}" style="max-width:80px"><option>kg</option><option>l</option><option>und</option></select><button onclick="ckAddIng()" class="${BTN}">+</button></div>
         <div class="flex gap-2"><button onclick="ckAddStore()" class="${BTN} flex-1">+ Tienda</button>${ings.length ? "" : `<button onclick="ckSeed()" class="${BTN} flex-1">Recargar base y recetas</button>`}</div></div>${list}`;
@@ -5124,6 +5126,8 @@
       const g = (id) => document.getElementById(id);
       if (g("rcNom")) ckForm = { nombre: g("rcNom").value, tipo: g("rcTipo").value, por: g("rcPor").value, tags: [...document.querySelectorAll(".rcTag:checked")].map((x) => x.value) };
     }
+    window.ckPFs = () => { const g = (id) => document.getElementById(id).value; ckPF = { ing: g("pIng"), tie: g("pTie"), mon: g("pMon") }; };
+    window.ckPick = (id, idx) => { ckPF = { ing: id, tie: ckStores()[idx] || "", mon: ckPF.mon || "USD" }; renderCocina(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     window.ckGo = (t) => { ckTab = t; renderCocina(); };
     window.ckWk = (n) => { const d = new Date(ckWeek + "T12:00:00"); d.setDate(d.getDate() + n); ckWeek = d.toISOString().slice(0, 10); renderCocina(); };
     window.ckSetMenu = async (k, v) => { if (!ensureDb()) return; if (v) await set(ckRef(`menu/${ckWeek}/${k}`), v); else await remove(ckRef(`menu/${ckWeek}/${k}`)); };
@@ -5161,6 +5165,7 @@
       if (!id || !t || !(p > 0)) return showToast("Completa ingrediente, tienda y precio", true);
       if (mon !== "USD") { if (!(r > 0)) return showToast("Indica la tasa por 1 USD", true); localStorage.setItem("ckFx_" + mon, r); p = p / r; }
       await set(ckRef(`ingredientes/${id}/precios/${ckKey(t)}`), { t, p: Number((p / q).toFixed(4)), f: ckToday() });
+      const sl = ckStores(); ckPF = { ing: id, tie: sl[(sl.indexOf(t) + 1) % sl.length], mon };
       document.getElementById("pPre").value = ""; document.getElementById("pCan").value = "";
       showToast("Precio guardado");
     };
