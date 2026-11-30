@@ -70,13 +70,14 @@
 
     <!-- VISTA 1: DASHBOARD EJECUTIVO -->
     <section id="view-dashboard" class="space-y-6">
+      <div id="fxDeudaCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3"></div>
       <div id="lavAlertPanel" class="hidden"></div>
       <div id="alertasPanel" class="hidden"></div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ejecución Presupuestaria</span>
           <button type="button" onclick="openIngresosModal()" title="Ver, editar o eliminar ingresos del período" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-800 text-emerald-400 hover:bg-slate-700 transition cursor-pointer">
-            <span id="badgeBalanceNeto">Balance Neto: $0.00</span> • Ingresos
+            <span id="badgeBalanceNeto">Balance del mes: $0.00</span> • Ingresos
           </button>
         </div>
 
@@ -318,7 +319,7 @@
             <p id="repoTotalGastos" class="text-sm sm:text-lg font-bold text-rose-400 mt-0.5">$0.00</p>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
-            <p class="text-[10px] uppercase tracking-wider text-slate-400">Balance Neto</p>
+            <p class="text-[10px] uppercase tracking-wider text-slate-400">Saldo total acumulado</p>
             <p id="repoBalanceNeto" class="text-sm sm:text-lg font-bold text-white mt-0.5">$0.00</p>
           </div>
         </div>
@@ -461,6 +462,41 @@
 
     <!-- VISTA 4: PROYECTOS Y MOTOR DE SOBRANTES (ORGANIZADO EN SUB-PESTAÑAS) -->
     <section id="view-proyectos" class="hidden space-y-6">
+
+      <details id="deudasCard" class="bg-slate-900 border border-slate-800 rounded-2xl">
+        <summary class="flex items-center justify-between gap-2 p-4 cursor-pointer list-none">
+          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400"><i data-lucide="hand-coins" class="w-4 h-4 text-rose-400"></i> Deudas</span>
+          <span id="deudasTotalLabel" class="text-sm font-bold text-rose-300">Sin deudas</span>
+        </summary>
+        <div class="px-4 pb-4 space-y-4">
+          <div id="deudasList" class="space-y-3"></div>
+          <div id="deudaAbonoBox" class="hidden bg-slate-800/40 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+            <input type="hidden" id="deudaAbonoId" />
+            <p id="deudaAbonoTitulo" class="text-xs font-semibold text-emerald-300"></p>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="0.01" min="0" id="deudaAbonoMonto" placeholder="Monto (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              <input type="date" id="deudaAbonoFecha" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <label class="block text-[11px] text-slate-400">Registrar como gasto en la categoría</label>
+            <select id="deudaAbonoCat" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
+            <label class="block text-[11px] text-slate-400">Pagado desde el repositorio</label>
+            <select id="deudaAbonoRepo" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="deudaRegistrarAbono()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold active:scale-95">Registrar abono</button>
+              <button type="button" onclick="document.getElementById('deudaAbonoBox').classList.add('hidden')" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold active:scale-95">Cancelar</button>
+            </div>
+          </div>
+          <div class="space-y-2 pt-3 border-t border-slate-800">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400">Nueva deuda</p>
+            <input type="text" id="deudaAcreedor" placeholder="¿A quién le debes? Ej. Binance, hermano, mamá" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="0.01" min="0" id="deudaMonto" placeholder="Saldo actual (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              <input type="text" id="deudaNota" placeholder="Nota (opcional)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <button type="button" onclick="deudaAgregar()" class="w-full py-2.5 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-slate-950 text-xs font-bold active:scale-95">Registrar deuda</button>
+          </div>
+        </div>
+      </details>
       <div class="grid grid-cols-3 bg-slate-900 p-1 rounded-2xl border border-slate-800">
         <button id="subTabProyResumen" type="button" onclick="toggleProySubTab('resumen')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition">
           Resumen y Metas
@@ -1285,7 +1321,9 @@
       proyectos: {},
       asignaciones: {},
       repositorios: {},
-      transferencias: {}
+      transferencias: {},
+      tasas: {},
+      deudas: {}
     };
 
     let chartReservasInstance = null;
@@ -1682,6 +1720,7 @@
         subscribeToProjects();
         subscribeToRepositorios();
         subscribeToTransferencias();
+        subscribeFxDeudas();
         lavStart();
       } catch (err) {
         console.error("Error inicializando Firebase:", err);
@@ -2197,6 +2236,8 @@
       renderProyectos();
       renderRepositorios();
       lavWatch();
+      renderFxDeudaCard();
+      renderDeudas();
       anAutoRefresh();
       if (window.lucide) lucide.createIcons();
     }
@@ -2220,7 +2261,7 @@
       dispEl.className = `text-base sm:text-xl font-bold mt-0.5 ${disponible >= 0 ? "text-emerald-400" : "text-rose-400"}`;
 
       const badgeNeto = document.getElementById("badgeBalanceNeto");
-      badgeNeto.textContent = `Balance Neto: ${formatUSD(balanceNeto)}`;
+      badgeNeto.textContent = `Balance del mes: ${formatUSD(balanceNeto)}`;
       badgeNeto.parentElement.className = `text-xs font-medium px-2.5 py-1 rounded-full transition cursor-pointer ${
         balanceNeto >= 0 ? "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25" : "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
       }`;
@@ -2311,9 +2352,11 @@
           barColor = "bg-amber-400";
         }
 
-        const refInfo = (cat.monedaRef && cat.monedaRef !== "USD" && cat.tasaRef)
-          ? `<span class="text-[10px] text-slate-400">≈ ${(reserva * Number(cat.tasaRef)).toLocaleString()} ${cat.monedaRef}</span>`
-          : "";
+        const refInfo = (fxCop() || fxVes())
+          ? fxLine(Math.abs(reserva))
+          : ((cat.monedaRef && cat.monedaRef !== "USD" && cat.tasaRef)
+            ? `<span class="text-[10px] text-slate-400">≈ ${(reserva * Number(cat.tasaRef)).toLocaleString()} ${cat.monedaRef}</span>`
+            : "");
 
         const fixedDateBadge = (cat.tipo === "Gasto Fijo" && cat.fechaEjecucion)
           ? `<span class="inline-block text-[10px] font-medium text-sky-400 mt-0.5">Vence/Ejecuta: ${cat.fechaEjecucion}</span>`
@@ -3003,6 +3046,7 @@
                   <div class="text-right mr-1">
                     <p class="font-bold ${positivo ? "text-slate-100" : "text-rose-400"}">${formatUSD(r.saldo)}</p>
                     <p class="text-[11px] font-semibold text-slate-300">${!r.included ? "Fuera de balance" : positivo ? pct.toFixed(1) + "%" : "Saldo negativo"}</p>
+                    ${fxLine(r.saldo)}
                   </div>
                   ${actions}
                 </div>
@@ -4509,100 +4553,6 @@
       await update(ref(db, `presupuesto_pareja/repositorios_globales/${id}`), { saldo: increment(round2(delta)) });
     }
 
-    async function lavSync() {
-      if (lavBusy || !db || !lavCfg || !lavCfg.activo || !(lavReady.p && lavReady.r)) return;
-      if (!reposLoadedOnce) { lavSchedule(); return; }
-      lavBusy = true;
-      try {
-        const tasa = Number(lavCfg.tasa) > 0 ? Number(lavCfg.tasa) : 1;
-        const today = anYmd(new Date()), tm = today.slice(0, 7);
-        let repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
-        if (!repoId) {
-          repoId = "lavadoras";
-          await runTransaction(ref(db, `presupuesto_pareja/repositorios_globales/${repoId}`), (cur) => (cur === null ? { nombre: "Lavadoras", creado: today, saldo: 0 } : undefined));
-        }
-        const repoNombre = (state.repositorios[repoId] && state.repositorios[repoId].nombre) || "Lavadoras";
-        const cambios = [];
-        for (let m = lavCfg.desde; m <= tm; m = anAddMonths(m, 1)) {
-          const c = lavNeto(m);
-          const neto = Math.max(0, round2(c.neto / tasa));
-          const r = ref(db, `presupuesto_pareja/${m}/ingresos/lavarapido_sync`);
-          const snap = await get(r);
-          const cur0 = snap.val();
-          if (!cur0 && neto <= 0) continue;
-          if (cur0 && Math.abs(Number(cur0.monto || 0) - neto) < 0.005) continue;
-          let prev = 0;
-          const res = await runTransaction(r, (cur) => {
-            prev = cur ? Number(cur.monto || 0) : 0;
-            if (cur && Math.abs(prev - neto) < 0.005) return undefined;
-            try { localStorage.setItem(`lavSeen_${m}`, String(neto)); } catch (e) { /* sin almacenamiento */ }
-            return {
-              fecha: m === tm ? today : anYmd(new Date(+m.slice(0, 4), +m.slice(5, 7), 0)),
-              categoria: "Alquiler Lavadoras", monto: neto, usuario: "Compartido",
-              desc: `Neto Lavarápido ${anMonthLabel(m, true)} (${Math.round(c.neto).toLocaleString("es")} / ${tasa})`,
-              repositorioId: repoId, repositorioNombre: repoNombre, origen: "lavarapido_sync",
-              netoLocal: Math.round(c.neto), tasa
-            };
-          });
-          if (res.committed) {
-            await lavRepoDelta(repoId, neto - prev);
-            cambios.push({ m, prev, neto });
-          }
-        }
-        anCache = {};
-        const cm = lavNeto(tm);
-        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · ${anMonthLabel(tm, true)}: ${formatUSD(Math.max(0, cm.neto / tasa))}`;
-        lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos`);
-        cambios.forEach((c) => lavAnnounce({ ...c, repoNombre }));
-        renderLavCard();
-        anAutoRefresh();
-      } catch (err) {
-        console.error("Sincronización Lavarápido:", err);
-        lavSetStatus("Error al sincronizar: " + err.message, true);
-      } finally {
-        lavBusy = false;
-      }
-    }
-
-    function lavAnnounce(c) {
-      const delta = round2(c.neto - c.prev);
-      const txt = `Lavadoras · ${anMonthLabel(c.m, true)}: neto ${formatUSD(c.neto)} (${delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(delta))})`;
-      try { localStorage.setItem(LAV_BANNER_KEY, JSON.stringify({ txt, ts: Date.now() })); } catch (e) { /* sin almacenamiento */ }
-      lavRenderBanner();
-      showToast(txt);
-      try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
-      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Lavadoras actualizado", { body: txt }); } catch (e) { /* notificación no disponible */ }
-      if (!c.remote && delta !== 0) lavNtfy(c, delta);
-    }
-
-    // Aviso ntfy a los dos celulares (el tuyo y el de tu pareja)
-    async function lavNtfy(c, delta) {
-      try {
-        const cfg = getNotifConfig();
-        if (!cfg.activo || !cfg.yo) return;
-        const base = await ensureNtfyBase();
-        if (!base) return;
-        const title = "Lavadoras: neto actualizado";
-        const msg = `${anMonthLabel(c.m, true)}: ${formatUSD(c.neto)} (${delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(delta))})`;
-        for (const n of [cfg.yo, getPartnerName(cfg.yo)].filter(Boolean)) {
-          await sendNtfy(ntfyTopicFor(base, n), title, msg, ["moneybag"]);
-        }
-      } catch (err) { console.error("No se pudo enviar el aviso ntfy de lavadoras:", err); }
-    }
-
-    // Avisa en el otro celular cuando el ingreso sincronizado cambia
-    function lavWatch() {
-      const i = state.ingresos && state.ingresos.lavarapido_sync;
-      if (!i) return;
-      const k = `lavSeen_${currentPeriod}`, cur = String(round2(i.monto));
-      let seen = null;
-      try { seen = localStorage.getItem(k); } catch (e) { /* sin almacenamiento */ }
-      if (seen === cur) return;
-      try { localStorage.setItem(k, cur); } catch (e) { /* sin almacenamiento */ }
-      if (seen === null) return;
-      lavAnnounce({ m: currentPeriod, prev: Number(seen) || 0, neto: Number(cur), remote: true });
-    }
-
     function lavRenderBanner() {
       const box = document.getElementById("lavAlertPanel");
       if (!box) return;
@@ -4631,13 +4581,13 @@
         ${lavLastInfo ? `<p class="text-[11px] text-sky-300">${escapeHtml(lavLastInfo)}</p>` : ""}
         <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" id="lavActivo" class="accent-emerald-500 w-4 h-4" ${c.activo ? "checked" : ""} /> Sincronización activa</label>
         <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-[11px] text-slate-400">Tasa (pesos por 1 USD)</label>
+          <div><label class="text-[11px] text-slate-400">Tasa de respaldo (pesos por 1 USD)</label>
             <input type="number" step="any" min="0.0001" id="lavTasa" value="${c.tasa}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
           <div><label class="text-[11px] text-slate-400">Mantenimiento mensual (pesos)</label>
             <input type="number" step="any" min="0" id="lavMant" value="${c.mantenimiento}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
           <div class="col-span-2"><label class="text-[11px] text-slate-400">Sincronizar desde el mes</label>
             <input type="month" id="lavDesde" value="${c.desde}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div></div>
-        <p class="text-[11px] text-slate-500">Si Lavarápido ya trabaja en dólares, usa tasa 1. Los meses anteriores al elegido no se registran.</p>
+        <p class="text-[11px] text-slate-500">Se usa la tasa del día del Resumen; esta solo sirve si esa no está definida. Cada cambio del neto se registra como ingreso del día. Los meses anteriores al elegido no se registran.</p>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="lavSave()" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar y sincronizar</button>
           <button type="button" onclick="lavNotifPermission()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">${notif === "granted" ? "Avisos del teléfono activos" : "Activar avisos del teléfono"}</button></div>`;
@@ -4663,6 +4613,303 @@
       try { await Notification.requestPermission(); } catch (e) { /* permiso no disponible */ }
       renderLavCard();
     };
+
+    // ==================== TASA DEL DÍA (COP / VES por USD) ====================
+    let unsubTasas = null, unsubDeudas = null;
+
+    function fxCop() { return Number(state.tasas && state.tasas.cop) || 0; }
+    function fxVes() { return Number(state.tasas && state.tasas.ves) || 0; }
+
+    // Devuelve "≈ 198,000 COP · 54,600.00 Bs" a partir de un monto en USD
+    function fxLine(usd, cls) {
+      const c = fxCop(), v = fxVes(), n = Number(usd || 0);
+      if (!c && !v) return "";
+      const p = [];
+      if (c) p.push(`${Math.round(n * c).toLocaleString("en-US")} COP`);
+      if (v) p.push(`${(n * v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`);
+      return `<span class="${cls || "text-[10px] text-slate-400"}">≈ ${p.join(" · ")}</span>`;
+    }
+
+    function subscribeFxDeudas() {
+      if (!db) return;
+      [unsubTasas, unsubDeudas].forEach((u) => { try { if (u) u(); } catch (e) { /* app anterior cerrada */ } });
+      unsubTasas = onValue(ref(db, "presupuesto_pareja/config/tasas"), (s) => {
+        state.tasas = s.val() || {};
+        renderFxDeudaCard(); renderCategoryCards(); renderRepositorios(); renderDeudas();
+        if (window.lucide) lucide.createIcons();
+      });
+      unsubDeudas = onValue(ref(db, "presupuesto_pareja/deudas_globales"), (s) => {
+        state.deudas = s.val() || {};
+        renderDeudas(); renderFxDeudaCard();
+        if (window.lucide) lucide.createIcons();
+      });
+    }
+
+    window.fxGuardarTasas = async () => {
+      if (!ensureDb()) return;
+      const cop = Number(document.getElementById("fxCopInput").value);
+      const ves = Number(document.getElementById("fxVesInput").value);
+      if (!(cop > 0) && !(ves > 0)) return showToast("Escribe al menos una tasa mayor que cero", true);
+      const prev = state.tasas || {};
+      await set(ref(db, "presupuesto_pareja/config/tasas"), {
+        cop: cop > 0 ? cop : Number(prev.cop) || 0,
+        ves: ves > 0 ? ves : Number(prev.ves) || 0,
+        fecha: anYmd(new Date()), por: getNotifConfig().yo || ""
+      });
+      showToast("Tasa del día guardada");
+    };
+
+    function repoTotals() {
+      let inc = 0, cust = 0;
+      Object.keys(state.repositorios).forEach((id) => {
+        const s = Number(getRepoSaldo(id) || 0);
+        if (isRepoIncludedInBalance(id)) inc += s; else if (s > 0) cust += s;
+      });
+      const none = computeRepoBalancesMap()["__none__"];
+      if (none && (none.cIng + none.cGas) > 0 && isRepoIncludedInBalance("__none__")) inc += none.ing - none.gas + Number(none.directSaldo || 0);
+      return { incluido: round2(inc), custodia: round2(cust) };
+    }
+
+    // ==================== DEUDAS ====================
+    function deudaRows() {
+      return Object.entries(state.deudas || {}).map(([id, d]) => {
+        const abonos = Object.values(d.abonos || {});
+        const pagado = round2(abonos.reduce((a, x) => a + Number(x.monto || 0), 0));
+        const monto = Number(d.monto || 0);
+        return { id, acreedor: d.acreedor || "Sin nombre", nota: d.nota || "", monto, pagado, saldo: round2(Math.max(0, monto - pagado)) };
+      }).sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || b.saldo - a.saldo);
+    }
+    function deudaTotals() {
+      const rows = deudaRows();
+      return { count: rows.filter((r) => r.saldo > 0).length, saldo: round2(rows.reduce((a, r) => a + r.saldo, 0)) };
+    }
+
+    function renderDeudas() {
+      const list = document.getElementById("deudasList");
+      if (!list) return;
+      const rows = deudaRows(), dt = deudaTotals();
+      document.getElementById("deudasTotalLabel").textContent = rows.length ? formatUSD(dt.saldo) : "Sin deudas";
+      list.innerHTML = rows.length ? rows.map((r) => {
+        const pct = r.monto > 0 ? Math.min(100, (r.pagado / r.monto) * 100) : 0;
+        return `<div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 space-y-2 ${r.saldo <= 0 ? "opacity-60" : ""}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0"><p class="font-semibold text-sm text-white truncate">${escapeHtml(r.acreedor)}</p>${r.nota ? `<p class="text-[11px] text-slate-400">${escapeHtml(r.nota)}</p>` : ""}</div>
+            <div class="text-right shrink-0"><p class="font-bold ${r.saldo > 0 ? "text-rose-300" : "text-emerald-400"}">${r.saldo > 0 ? formatUSD(r.saldo) : "Pagada"}</p>${r.saldo > 0 ? fxLine(r.saldo) : ""}</div></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${pct.toFixed(1)}%"></div></div>
+          <p class="text-[11px] text-slate-400">Pagado ${formatUSD(r.pagado)} de ${formatUSD(r.monto)}</p>
+          <div class="grid grid-cols-3 gap-2 text-[11px] font-semibold">
+            <button type="button" onclick="deudaAbrirAbono('${r.id}')" class="py-2 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 active:scale-95">Abonar</button>
+            <button type="button" onclick="deudaAjustar('${r.id}')" class="py-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 active:scale-95">Ajustar saldo</button>
+            <button type="button" onclick="deudaEliminar('${r.id}')" class="py-2 rounded-lg bg-slate-800 text-rose-300 border border-slate-700 active:scale-95">Eliminar</button></div></div>`;
+      }).join("") : `<p class="text-xs text-slate-500">Aún no registras deudas.</p>`;
+    }
+
+    window.deudaAgregar = async () => {
+      if (!ensureDb()) return;
+      const acreedor = document.getElementById("deudaAcreedor").value.trim();
+      const monto = Number(document.getElementById("deudaMonto").value);
+      const nota = document.getElementById("deudaNota").value.trim();
+      if (!acreedor) return showToast("Escribe a quién le debes", true);
+      if (!(monto > 0)) return showToast("Ingresa un monto mayor que cero (USD)", true);
+      await push(ref(db, "presupuesto_pareja/deudas_globales"), { acreedor, monto: round2(monto), nota, creada: anYmd(new Date()) });
+      ["deudaAcreedor", "deudaMonto", "deudaNota"].forEach((id) => { document.getElementById(id).value = ""; });
+      showToast("Deuda registrada");
+    };
+
+    window.deudaAjustar = async (id) => {
+      const r = deudaRows().find((x) => x.id === id);
+      if (!r) return;
+      const v = prompt(`Saldo actual de la deuda con ${r.acreedor} (USD):`, r.saldo.toFixed(2));
+      if (v === null) return;
+      const n = Number(String(v).replace(",", "."));
+      if (!(n >= 0)) return showToast("Saldo inválido", true);
+      await update(ref(db, `presupuesto_pareja/deudas_globales/${id}`), { monto: round2(r.pagado + n) });
+      showToast("Saldo ajustado");
+    };
+
+    window.deudaEliminar = async (id) => {
+      const r = deudaRows().find((x) => x.id === id);
+      if (!r || !confirm(`¿Eliminar la deuda con ${r.acreedor}? Los gastos ya registrados no se borran.`)) return;
+      await set(ref(db, `presupuesto_pareja/deudas_globales/${id}`), null);
+      document.getElementById("deudaAbonoBox").classList.add("hidden");
+      showToast("Deuda eliminada");
+    };
+
+    window.deudaAbrirAbono = (id) => {
+      const r = deudaRows().find((x) => x.id === id);
+      if (!r) return;
+      document.getElementById("deudaAbonoId").value = id;
+      document.getElementById("deudaAbonoTitulo").textContent = `Abono a ${r.acreedor} · saldo ${formatUSD(r.saldo)}`;
+      document.getElementById("deudaAbonoMonto").value = "";
+      document.getElementById("deudaAbonoFecha").value = anYmd(new Date());
+      const cats = Object.entries(state.categorias || {});
+      const def = cats.find(([, c]) => /deuda/i.test(c.nombre || ""));
+      document.getElementById("deudaAbonoCat").innerHTML = `<option value="">No registrar como gasto (ya lo registré)</option>` +
+        cats.map(([cid, c]) => `<option value="${cid}" ${def && def[0] === cid ? "selected" : ""}>${escapeHtml(c.nombre)}</option>`).join("");
+      document.getElementById("deudaAbonoRepo").innerHTML = `<option value="">Sin repositorio</option>` +
+        Object.entries(state.repositorios).map(([rid, x]) => `<option value="${rid}">${escapeHtml(x.nombre)}</option>`).join("");
+      const box = document.getElementById("deudaAbonoBox");
+      box.classList.remove("hidden");
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+
+    window.deudaRegistrarAbono = async () => {
+      if (!ensureDb()) return;
+      const id = document.getElementById("deudaAbonoId").value;
+      const r = deudaRows().find((x) => x.id === id);
+      const monto = round2(Number(document.getElementById("deudaAbonoMonto").value));
+      const fecha = document.getElementById("deudaAbonoFecha").value || anYmd(new Date());
+      const catId = document.getElementById("deudaAbonoCat").value;
+      const repoId = document.getElementById("deudaAbonoRepo").value || null;
+      if (!r) return showToast("Elige una deuda", true);
+      if (!(monto > 0)) return showToast("Ingresa un monto mayor que cero", true);
+      if (monto > r.saldo + 0.005) return showToast(`El abono supera el saldo (${formatUSD(r.saldo)}). Usa «Ajustar saldo» si cambió.`, true);
+      const abono = { fecha, monto };
+      if (catId) {
+        const cat = state.categorias[catId];
+        if (!cat) return showToast("Categoría no válida", true);
+        const repo = repoId ? state.repositorios[repoId] : null;
+        const gasto = {
+          fecha, categoriaId: catId, categoriaNombre: cat.nombre, proyectoId: null, proyectoNombre: null, monto,
+          usuario: getNotifConfig().yo || "Compartido", desc: `Abono a deuda: ${r.acreedor}`,
+          repositorioId: repoId, repositorioNombre: repo ? repo.nombre : null
+        };
+        const gref = await push(ref(db, `presupuesto_pareja/${currentPeriod}/gastos`), gasto);
+        await bumpNumber(`presupuesto_pareja/${currentPeriod}/categorias/${catId}/gastado`, monto, true);
+        await applyRepoDelta(repoId, -monto);
+        abono.gastoId = gref.key;
+      }
+      await push(ref(db, `presupuesto_pareja/deudas_globales/${id}/abonos`), abono);
+      document.getElementById("deudaAbonoBox").classList.add("hidden");
+      showToast(r.saldo - monto <= 0.005 ? `Deuda con ${r.acreedor} pagada` : "Abono registrado");
+    };
+
+    // Tarjeta del Resumen: tasa del día + deudas y patrimonio
+    function renderFxDeudaCard() {
+      const box = document.getElementById("fxDeudaCard");
+      if (!box) return;
+      const ae = document.activeElement;
+      if (ae && box.contains(ae) && ae.tagName === "INPUT") return;
+      const t = state.tasas || {}, cop = Number(t.cop) || 0, ves = Number(t.ves) || 0;
+      const vieja = t.fecha && (Date.now() - anParse(t.fecha).getTime()) > 7 * 864e5;
+      const dt = deudaTotals(), rt = repoTotals(), patr = round2(rt.incluido - dt.saldo);
+      const inp = "w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-sky-400 focus:border-sky-500 focus:outline-none";
+      const tile = (l, v, extra, col) => `<div class="bg-slate-800/40 border border-slate-800 rounded-xl p-2.5"><p class="text-[10px] uppercase tracking-wider text-slate-400">${l}</p><p class="text-sm font-bold ${col}">${v}</p>${extra || ""}</div>`;
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tasa del día</span>
+          <span class="text-[11px] ${vieja || !t.fecha ? "text-amber-300" : "text-slate-500"}">${t.fecha ? `Actualizada ${anDayLabel(t.fecha)}${vieja ? " · desactualizada" : ""}` : "Sin definir"}</span></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400">Pesos (COP) por 1 USD</label><input type="number" step="any" min="0" id="fxCopInput" value="${cop || ""}" placeholder="Ej. 3300" class="${inp}" /></div>
+          <div><label class="text-[11px] text-slate-400">Bolívares (Bs) por 1 USD</label><input type="number" step="any" min="0" id="fxVesInput" value="${ves || ""}" placeholder="Ej. 910" class="${inp}" /></div></div>
+        <button type="button" onclick="fxGuardarTasas()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar tasa del día</button>
+        ${dt.count > 0 || rt.custodia > 0 ? `<div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-800">
+          ${tile("Deuda total", formatUSD(dt.saldo), fxLine(dt.saldo), "text-rose-300")}
+          ${tile("Patrimonio neto", formatUSD(patr), fxLine(patr), patr >= 0 ? "text-emerald-400" : "text-rose-400")}
+          ${tile("En repositorios", formatUSD(rt.incluido), "", "text-slate-100")}
+          ${tile("En custodia", formatUSD(rt.custodia), '<p class="text-[10px] text-slate-500">Fuera de balance (ej. Roma)</p>', "text-slate-100")}</div>
+          <p class="text-[10px] text-slate-500">Patrimonio neto = saldo en repositorios − deudas registradas. El dinero en custodia no es tuyo y no se cuenta.</p>` : ""}`;
+    }
+
+    // ==================== SINCRONIZACIÓN DE LAVADORAS: LIBRO DE MOVIMIENTOS ====================
+    // Cada vez que cambia el neto del mes, se registra un ingreso con la DIFERENCIA, fechado hoy.
+    // Se guarda cuántos pesos ya se registraron por mes, así cada diferencia se convierte con la
+    // tasa de su día y los ingresos anteriores no cambian si la tasa se mueve.
+    async function lavSync() {
+      if (lavBusy || !db || !lavCfg || !lavCfg.activo || !(lavReady.p && lavReady.r)) return;
+      if (!reposLoadedOnce) { lavSchedule(); return; }
+      const tasa = fxCop() || Number(lavCfg.tasa) || 0;
+      if (!(tasa > 0)) { lavSetStatus("Falta la tasa del día (pesos por dólar) en el Resumen", true); return; }
+      lavBusy = true;
+      try {
+        const today = anYmd(new Date()), tm = today.slice(0, 7);
+        let repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
+        if (!repoId) {
+          repoId = "lavadoras";
+          await runTransaction(ref(db, `presupuesto_pareja/repositorios_globales/${repoId}`), (cur) => (cur === null ? { nombre: "Lavadoras", creado: today, saldo: 0 } : undefined));
+        }
+        const repoNombre = (state.repositorios[repoId] && state.repositorios[repoId].nombre) || "Lavadoras";
+        const repoLegacy = !!state.repositorios[repoId] && !repoHasStoredSaldo(repoId);
+        const cambios = [];
+        for (let m = lavCfg.desde; m <= tm; m = anAddMonths(m, 1)) {
+          const local = Math.max(0, Math.round(lavNeto(m).neto));
+          const sRef = ref(db, `presupuesto_pareja/config/lavSync/${m}`);
+          await get(sRef); // precarga para que la transacción vea el valor real
+          const legacy = (await get(ref(db, `presupuesto_pareja/${m}/ingresos/lavarapido_sync`))).val();
+          let prevCop = 0;
+          const res = await runTransaction(sRef, (cur) => {
+            prevCop = cur ? Number(cur.cop || 0) : (legacy ? Number(legacy.netoLocal || 0) : 0);
+            if (Math.abs(prevCop - local) < 1) return undefined;
+            return { cop: local, ts: Date.now() };
+          });
+          if (!res.committed) continue;
+          const deltaCop = local - prevCop;
+          const delta = round2(deltaCop / tasa);
+          if (delta === 0) continue;
+          const key = push(ref(db, `presupuesto_pareja/${tm}/ingresos`)).key;
+          const upd = {};
+          upd[`${tm}/ingresos/${key}`] = {
+            fecha: today, categoria: "Alquiler Lavadoras", monto: delta, usuario: "Compartido",
+            desc: `${delta < 0 ? "Ajuste" : "Neto"} Lavarápido ${anMonthLabel(m, true)}: ${deltaCop >= 0 ? "+" : "-"}${Math.abs(Math.round(deltaCop)).toLocaleString("en-US")} COP a ${tasa}`,
+            repositorioId: repoId, repositorioNombre: repoNombre, origen: "lavarapido_sync", mesNeto: m, deltaCop, tasa
+          };
+          if (!repoLegacy) upd[`repositorios_globales/${repoId}/saldo`] = increment(delta);
+          if (tm === currentPeriod) { try { localStorage.setItem(`lavSeenSum_${tm}`, String(round2(lavSyncSum() + delta))); } catch (e) { /* sin almacenamiento */ } }
+          await update(ref(db, "presupuesto_pareja"), upd);
+          cambios.push({ m, delta, deltaCop, repoNombre });
+        }
+        anCache = {};
+        const cm = lavNeto(tm);
+        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · neto de ${anMonthLabel(tm, true)}: ${formatUSD(Math.max(0, cm.neto / tasa))}`;
+        lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos · tasa ${tasa.toLocaleString("en-US")} COP`);
+        cambios.forEach((c) => lavAnnounce(c));
+        renderLavCard();
+        anAutoRefresh();
+      } catch (err) {
+        console.error("Sincronización Lavarápido:", err);
+        lavSetStatus("Error al sincronizar: " + err.message, true);
+      } finally {
+        lavBusy = false;
+      }
+    }
+
+    function lavSyncSum() {
+      return round2(Object.values(state.ingresos || {}).filter((i) => i.origen === "lavarapido_sync").reduce((a, i) => a + Number(i.monto || 0), 0));
+    }
+
+    function lavAnnounce(c) {
+      const txt = `Lavadoras: ${c.delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(c.delta))} registrado hoy como ingreso${c.m ? ` (neto de ${anMonthLabel(c.m, true)})` : ""}`;
+      try { localStorage.setItem(LAV_BANNER_KEY, JSON.stringify({ txt, ts: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+      lavRenderBanner();
+      showToast(txt);
+      try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Lavadoras actualizado", { body: txt }); } catch (e) { /* notificación no disponible */ }
+      if (!c.remote && c.delta !== 0) lavNtfy(c);
+    }
+
+    async function lavNtfy(c) {
+      try {
+        const cfg = getNotifConfig();
+        if (!cfg.activo || !cfg.yo) return;
+        const base = await ensureNtfyBase();
+        if (!base) return;
+        const msg = `${c.delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(c.delta))} (${anMonthLabel(c.m, true)}). Registrado hoy como ingreso en Lavadoras.`;
+        for (const n of [cfg.yo, getPartnerName(cfg.yo)].filter(Boolean)) {
+          await sendNtfy(ntfyTopicFor(base, n), "Lavadoras: neto actualizado", msg, ["moneybag"]);
+        }
+      } catch (err) { console.error("No se pudo enviar el aviso ntfy de lavadoras:", err); }
+    }
+
+    // Avisa en el otro celular cuando aparecen ingresos nuevos de lavadoras
+    function lavWatch() {
+      const k = `lavSeenSum_${currentPeriod}`, cur = lavSyncSum();
+      let seen = null;
+      try { seen = localStorage.getItem(k); } catch (e) { /* sin almacenamiento */ }
+      if (seen !== null && Number(seen) === cur) return;
+      try { localStorage.setItem(k, String(cur)); } catch (e) { /* sin almacenamiento */ }
+      if (seen === null) return;
+      lavAnnounce({ m: "", delta: round2(cur - Number(seen)), remote: true });
+    }
   </script>
 </body>
 </html>
