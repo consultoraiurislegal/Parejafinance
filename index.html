@@ -33,6 +33,7 @@
   <style>
     body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
   </style>
+<style>.nav-btn span{font-size:10px!important;letter-spacing:-.2px}</style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-24 selection:bg-emerald-500 selection:text-slate-950">
 
@@ -463,40 +464,7 @@
     <!-- VISTA 4: PROYECTOS Y MOTOR DE SOBRANTES (ORGANIZADO EN SUB-PESTAÑAS) -->
     <section id="view-proyectos" class="hidden space-y-6">
 
-      <details id="deudasCard" class="bg-slate-900 border border-slate-800 rounded-2xl">
-        <summary class="flex items-center justify-between gap-2 p-4 cursor-pointer list-none">
-          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400"><i data-lucide="hand-coins" class="w-4 h-4 text-rose-400"></i> Deudas</span>
-          <span id="deudasTotalLabel" class="text-sm font-bold text-rose-300">Sin deudas</span>
-        </summary>
-        <div class="px-4 pb-4 space-y-4">
-          <div id="deudasList" class="space-y-3"></div>
-          <div id="deudaAbonoBox" class="hidden bg-slate-800/40 border border-emerald-500/30 rounded-xl p-3 space-y-2">
-            <input type="hidden" id="deudaAbonoId" />
-            <p id="deudaAbonoTitulo" class="text-xs font-semibold text-emerald-300"></p>
-            <div class="grid grid-cols-2 gap-2">
-              <input type="number" step="0.01" min="0" id="deudaAbonoMonto" placeholder="Monto (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
-              <input type="date" id="deudaAbonoFecha" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
-            </div>
-            <label class="block text-[11px] text-slate-400">Registrar como gasto en la categoría</label>
-            <select id="deudaAbonoCat" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
-            <label class="block text-[11px] text-slate-400">Pagado desde el repositorio</label>
-            <select id="deudaAbonoRepo" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="deudaRegistrarAbono()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold active:scale-95">Registrar abono</button>
-              <button type="button" onclick="document.getElementById('deudaAbonoBox').classList.add('hidden')" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold active:scale-95">Cancelar</button>
-            </div>
-          </div>
-          <div class="space-y-2 pt-3 border-t border-slate-800">
-            <p class="text-[11px] uppercase tracking-wider text-slate-400">Nueva deuda</p>
-            <input type="text" id="deudaAcreedor" placeholder="¿A quién le debes? Ej. Binance, hermano, mamá" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
-            <div class="grid grid-cols-2 gap-2">
-              <input type="number" step="0.01" min="0" id="deudaMonto" placeholder="Saldo actual (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
-              <input type="text" id="deudaNota" placeholder="Nota (opcional)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
-            </div>
-            <button type="button" onclick="deudaAgregar()" class="w-full py-2.5 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-slate-950 text-xs font-bold active:scale-95">Registrar deuda</button>
-          </div>
-        </div>
-      </details>
+      
       <div class="grid grid-cols-3 bg-slate-900 p-1 rounded-2xl border border-slate-800">
         <button id="subTabProyResumen" type="button" onclick="toggleProySubTab('resumen')" class="py-3 px-1 rounded-xl font-semibold text-xs sm:text-sm leading-tight bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition">
           Resumen y Metas
@@ -796,11 +764,48 @@
       </div>
       <div id="cocinaBody" class="space-y-3"></div>
     </section>
+    <section id="view-cobros" class="hidden space-y-4">
+      <div id="cobrosBody" class="space-y-3"></div>
+      <details id="deudasCard" open class="bg-slate-900 border border-slate-800 rounded-2xl">
+        <summary class="flex items-center justify-between gap-2 p-4 cursor-pointer list-none">
+          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400"><i data-lucide="hand-coins" class="w-4 h-4 text-rose-400"></i> Deudas</span>
+          <span id="deudasTotalLabel" class="text-sm font-bold text-rose-300">Sin deudas</span>
+        </summary>
+        <div class="px-4 pb-4 space-y-4">
+          <div id="deudasList" class="space-y-3"></div>
+          <div id="deudaAbonoBox" class="hidden bg-slate-800/40 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+            <input type="hidden" id="deudaAbonoId" />
+            <p id="deudaAbonoTitulo" class="text-xs font-semibold text-emerald-300"></p>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="0.01" min="0" id="deudaAbonoMonto" placeholder="Monto (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              <input type="date" id="deudaAbonoFecha" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <label class="block text-[11px] text-slate-400">Registrar como gasto en la categoría</label>
+            <select id="deudaAbonoCat" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
+            <label class="block text-[11px] text-slate-400">Pagado desde el repositorio</label>
+            <select id="deudaAbonoRepo" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"></select>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="deudaRegistrarAbono()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold active:scale-95">Registrar abono</button>
+              <button type="button" onclick="document.getElementById('deudaAbonoBox').classList.add('hidden')" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold active:scale-95">Cancelar</button>
+            </div>
+          </div>
+          <div class="space-y-2 pt-3 border-t border-slate-800">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400">Nueva deuda</p>
+            <input type="text" id="deudaAcreedor" placeholder="¿A quién le debes? Ej. Binance, hermano, mamá" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="0.01" min="0" id="deudaMonto" placeholder="Saldo actual (USD)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              <input type="text" id="deudaNota" placeholder="Nota (opcional)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <button type="button" onclick="deudaAgregar()" class="w-full py-2.5 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-slate-950 text-xs font-bold active:scale-95">Registrar deuda</button>
+          </div>
+        </div>
+      </details>
+    </section>
   </main>
 
   <!-- NAVEGACIÓN INFERIOR -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800">
-    <div class="max-w-4xl mx-auto grid grid-cols-6 h-16">
+    <div class="max-w-4xl mx-auto grid grid-cols-7 h-16">
       <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-400">
         <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
         <span class="text-[11px] font-medium">Resumen</span>
@@ -824,6 +829,10 @@
       <button onclick="switchTab('cocina')" data-tab="cocina" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
         <i data-lucide="chef-hat" class="w-5 h-5"></i>
         <span class="text-[11px] font-medium">Cocina</span>
+      </button>
+      <button onclick="switchTab('cobros')" data-tab="cobros" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
+        <i data-lucide="hand-coins" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">Cobros</span>
       </button>
     </div>
   </nav>
@@ -1732,6 +1741,7 @@
         subscribeToPeriod(currentPeriod);
         subscribeToProjects();
         subscribeCocina();
+        subscribeCobros();
         subscribeToRepositorios();
         subscribeToTransferencias();
         subscribeFxDeudas();
@@ -1780,6 +1790,7 @@
       const projRef = ref(db, `presupuesto_pareja/proyectos_globales`);
       unsubscribeProyectos = onValue(projRef, (snapshot) => {
         state.proyectos = snapshot.val() || {};
+        try { renderFxDeudaCard(); } catch (e) { /* aún cargando */ }
         renderProyectos();
         renderSelectOptions();
         if (window.lucide) lucide.createIcons();
@@ -3780,7 +3791,7 @@
 
     // ==================== FUNCIONES GLOBALES WINDOW ====================
     window.switchTab = (tabName) => {
-      ["dashboard", "movimientos", "presupuesto", "proyectos", "analisis", "cocina"].forEach(v => {
+      ["dashboard", "movimientos", "presupuesto", "proyectos", "analisis", "cocina", "cobros"].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle("hidden", v !== tabName);
       });
       document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -3794,6 +3805,7 @@
       }
       if (tabName === "analisis") anOpen();
       if (tabName === "cocina") renderCocina();
+      if (tabName === "cobros") renderCobros();
       if (tabName === "movimientos") {
         recalculateFxDisplay();
         if (window.lucide) lucide.createIcons();
@@ -4717,6 +4729,7 @@
             <button type="button" onclick="deudaAjustar('${r.id}')" class="py-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 active:scale-95">Ajustar saldo</button>
             <button type="button" onclick="deudaEliminar('${r.id}')" class="py-2 rounded-lg bg-slate-800 text-rose-300 border border-slate-700 active:scale-95">Eliminar</button></div></div>`;
       }).join("") : `<p class="text-xs text-slate-500">Aún no registras deudas.</p>`;
+      try { renderCobros(); } catch (e) { /* aún cargando */ }
     }
 
     window.deudaAgregar = async () => {
@@ -4807,9 +4820,9 @@
       if (ae && box.contains(ae) && ae.tagName === "INPUT") return;
       const t = state.tasas || {}, cop = Number(t.cop) || 0, ves = Number(t.ves) || 0;
       const vieja = t.fecha && (Date.now() - anParse(t.fecha).getTime()) > 7 * 864e5;
-      const dt = deudaTotals(), rt = repoTotals(), patr = round2(rt.incluido - dt.saldo);
+      const dt = deudaTotals(), rt = repoTotals(), patr = round2(rt.incluido - dt.saldo), cbt = cbTotalUsd(), enProy = Object.values(state.proyectos || {}).reduce((a, p) => a + Number(p.acumulado || 0), 0);
       const inp = "w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-sky-400 focus:border-sky-500 focus:outline-none";
-      const tile = (l, v, extra, col) => `<div class="bg-slate-800/40 border border-slate-800 rounded-xl p-2.5"><p class="text-[10px] uppercase tracking-wider text-slate-400">${l}</p><p class="text-sm font-bold ${col}">${v}</p>${extra || ""}</div>`;
+      const tile = (l, v, extra, col, go) => `<div ${go ? `onclick="${go}" role="button"` : ""} class="bg-slate-800/40 border border-slate-800 rounded-xl p-2.5 ${go ? "cursor-pointer active:scale-95 transition" : ""}"><p class="text-[10px] uppercase tracking-wider text-slate-400">${l}</p><p class="text-sm font-bold ${col}">${v}</p>${extra || ""}</div>`;
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tasa del día</span>
@@ -4818,12 +4831,14 @@
           <div><label class="text-[11px] text-slate-400">Pesos (COP) por 1 USD</label><input type="number" step="any" min="0" id="fxCopInput" value="${cop || ""}" placeholder="Ej. 3300" class="${inp}" /></div>
           <div><label class="text-[11px] text-slate-400">Bolívares (Bs) por 1 USD</label><input type="number" step="any" min="0" id="fxVesInput" value="${ves || ""}" placeholder="Ej. 910" class="${inp}" /></div></div>
         <button type="button" onclick="fxGuardarTasas()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar tasa del día</button>
-        ${dt.count > 0 || rt.custodia > 0 ? `<div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-800">
-          ${tile("Deuda total", formatUSD(dt.saldo), fxLine(dt.saldo), "text-rose-300")}
-          ${tile("Patrimonio neto", formatUSD(patr), fxLine(patr), patr >= 0 ? "text-emerald-400" : "text-rose-400")}
-          ${tile("En repositorios", formatUSD(rt.incluido), "", "text-slate-100")}
-          ${tile("En custodia", formatUSD(rt.custodia), '<p class="text-[10px] text-slate-500">Fuera de balance (ej. Roma)</p>', "text-slate-100")}</div>
-          <p class="text-[10px] text-slate-500">Patrimonio neto = saldo en repositorios − deudas registradas. El dinero en custodia no es tuyo y no se cuenta.</p>` : ""}`;
+        ${dt.count > 0 || rt.custodia > 0 || cbt > 0 ? `<div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-800">
+          ${tile("Me deben", formatUSD(cbt), fxLine(cbt), "text-emerald-400", "irA('cobros','cobrosBody')")}
+          ${tile("Deuda total", formatUSD(dt.saldo), fxLine(dt.saldo), "text-rose-300", "irA('cobros','deudasCard')")}
+          ${tile("Patrimonio neto", formatUSD(patr), fxLine(patr), patr >= 0 ? "text-emerald-400" : "text-rose-400", "irA('movimientos','repositoriosList')")}
+          ${tile("En repositorios", formatUSD(rt.incluido), "", "text-slate-100", "irA('movimientos','repositoriosList')")}
+          ${tile("En custodia", formatUSD(rt.custodia), '<p class="text-[10px] text-slate-500">Fuera de balance (ej. Roma)</p>', "text-slate-100", "irA('movimientos','repositoriosList')")}
+          ${tile("En proyectos", formatUSD(enProy), '<p class="text-[10px] text-slate-500">Acumulado en tus metas</p>', "text-slate-100", "irA('proyectos','view-proyectos')")}</div>
+          <p class="text-[10px] text-slate-500">Patrimonio neto = saldo en repositorios − deudas registradas (lo que te deben se muestra aparte). El dinero en custodia no es tuyo y no se cuenta.</p>` : ""}`;
     }
 
     // ==================== SINCRONIZACIÓN DE LAVADORAS: LIBRO DE MOVIMIENTOS ====================
@@ -5181,6 +5196,109 @@
       await applyRepoDelta(rid, -monto);
       notifyPartner("gasto", { monto, categoria: cat.nombre, usuario: d.usuario, repo: d.repositorioNombre, desc: d.desc });
       showToast("Gasto de mercado registrado");
+    };
+
+    // ==================== DEUDAS Y COBROS ====================
+    const CB = {}; let cbOpen = null, unsubCb = null, cbSeeding = false;
+    const CBS = [["milagros", "Milagros", 320, "USD"], ["johandre", "Johandre", 80, "USD"], ["ines", "Ines", 600, "USD"], ["yomarky", "Yomarky", 300000, "COP"], ["jean_carlos_gamez", "Jean Carlos Gamez", 40, "USD"]];
+    const cbUsd = (a, m) => { if (m === "USD") return Number(a); const r = m === "COP" ? fxCop() : fxVes(); return r > 0 ? a / r : 0; };
+    const cbPaid = (c) => Object.values(c.abonos || {}).reduce((s, x) => s + Number(x.monto || 0), 0);
+    const cbFmt = (a, m) => m === "USD" ? formatUSD(a) : `${Number(a).toLocaleString("es-CO", { maximumFractionDigits: m === "COP" ? 0 : 2 })} ${m}`;
+    const cbRepOpts = () => `<option value="">No depositar en un repositorio</option>` + Object.entries(state.repositorios || {}).map(([id, r]) => `<option value="${id}">${escapeHtml(r.nombre)}</option>`).join("");
+
+    function subscribeCobros() {
+      if (!db) return;
+      if (unsubCb) unsubCb();
+      unsubCb = onValue(ref(db, "presupuesto_pareja/cobros"), (s) => {
+        const v = s.val() || {};
+        Object.keys(CB).forEach((k) => delete CB[k]);
+        Object.entries(v).forEach(([k, c]) => { if (k[0] !== "_") CB[k] = c; });
+        if (!(v._meta && v._meta.seeded) && !cbSeeding) {
+          cbSeeding = true;
+          set(ref(db, "presupuesto_pareja/cobros/_meta/seeded"), true).then(async () => {
+            for (const [k, n, m, mon] of CBS) if (!CB[k]) await set(ref(db, "presupuesto_pareja/cobros/" + k), { nombre: n, monto: m, moneda: mon, nota: "", vence: "" });
+          });
+        }
+        renderCobros(); try { renderFxDeudaCard(); } catch (e) { /* aún cargando */ }
+      });
+    }
+
+    function renderCobros() {
+      const el = document.getElementById("cobrosBody");
+      if (!el) return;
+      const ae = document.activeElement;
+      if (el.contains(ae) && ae.tagName === "INPUT") return;
+      const today = ckToday(), ids = Object.keys(CB).sort((a, b) => (CB[a].nombre || "").localeCompare(CB[b].nombre || ""));
+      let deben = 0, venc = 0;
+      const inp = INP;
+      const cards = ids.map((id) => {
+        const c = CB[id], pag = cbPaid(c), sal = Math.max(0, c.monto - pag), pct = c.monto > 0 ? Math.min(100, pag / c.monto * 100) : 0, u = cbUsd(sal, c.moneda);
+        deben += u;
+        const late = c.vence && sal > 0 && c.vence < today; if (late) venc += u;
+        const op = cbOpen && cbOpen.id === id ? cbOpen.mode : "";
+        let box = "";
+        if (op === "abono") box = `<div class="space-y-2 bg-slate-800/40 border border-emerald-500/30 rounded-xl p-3"><input id="cbMon" type="number" step="any" min="0" placeholder="Monto del abono (${c.moneda})" class="${inp}"><input id="cbFec" type="date" value="${today}" class="${inp}"><select id="cbRep" class="${inp}">${cbRepOpts()}</select><button onclick="cbAbonar('${id}')" class="${BTNG}">Registrar abono</button></div>`;
+        if (op === "edit") box = `<div class="space-y-2 bg-slate-800/40 border border-slate-700 rounded-xl p-3"><input id="cbNom" value="${escapeHtml(c.nombre)}" class="${inp}"><div class="flex gap-2"><input id="cbMonto" type="number" step="any" value="${c.monto}" class="${inp}"><select id="cbMoneda" class="${inp}" style="max-width:90px">${["USD", "COP", "Bs"].map((m) => `<option ${m === c.moneda ? "selected" : ""}>${m}</option>`).join("")}</select></div><input id="cbVence" type="date" value="${c.vence || ""}" class="${inp}"><input id="cbNota" value="${escapeHtml(c.nota || "")}" placeholder="Nota" class="${inp}"><button onclick="cbGuardar('${id}')" class="${BTNG}">Guardar cambios</button></div>`;
+        if (op === "hist") { const A = Object.entries(c.abonos || {}).sort((a, b) => (b[1].fecha || "").localeCompare(a[1].fecha || "")); box = `<div class="space-y-1 bg-slate-800/40 rounded-xl p-3">${A.length ? A.map(([aid, x]) => `<div class="flex justify-between text-xs text-slate-300"><span>${x.fecha || ""} · ${cbFmt(x.monto, c.moneda)}${x.rid ? " · depositado" : ""}</span><button onclick="cbDelAb('${id}','${aid}')" class="text-rose-400 px-2">✕</button></div>`).join("") : '<p class="text-xs text-slate-500">Sin abonos todavía.</p>'}</div>`; }
+        const bt = (m, t) => `<button onclick="cbOp('${id}','${m}')" class="py-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-semibold ${op === m ? "!border-emerald-500" : ""}">${t}</button>`;
+        return `<div class="${CARD} ${sal <= 0 ? "opacity-60" : ""}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-semibold text-slate-100 break-words">${escapeHtml(c.nombre)}</p>${c.nota ? `<p class="text-[11px] text-slate-400">${escapeHtml(c.nota)}</p>` : ""}${c.vence ? `<p class="text-[11px] ${late ? "text-rose-400" : "text-slate-400"}">${late ? "Vencida · " : "Vence "}${c.vence}</p>` : ""}</div>
+          <div class="text-right shrink-0"><p class="font-bold ${sal > 0 ? "text-emerald-400" : "text-slate-400"}">${sal > 0 ? cbFmt(sal, c.moneda) : "Pagada"}</p>${sal > 0 && c.moneda !== "USD" ? `<p class="text-[10px] text-slate-500">${u > 0 ? "≈ " + formatUSD(u) : "falta la tasa del día"}</p>` : ""}</div></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct.toFixed(1)}%"></div></div>
+          <p class="text-[11px] text-slate-400">Pagado ${cbFmt(pag, c.moneda)} de ${cbFmt(c.monto, c.moneda)}</p>
+          <div class="grid grid-cols-4 gap-2">${bt("abono", "Abonar")}${bt("hist", "Historial")}${bt("edit", "Editar")}<button onclick="cbDel('${id}')" class="py-2 rounded-lg bg-slate-800 text-rose-300 border border-slate-700 text-[11px] font-semibold">Eliminar</button></div>${box}</div>`;
+      }).join("");
+      const dt = deudaTotals(), neto = deben - dt.saldo;
+      el.innerHTML = `<div class="grid grid-cols-3 gap-2 text-center">
+        <div class="${CARD} !p-3"><p class="text-[10px] text-slate-400">Me deben</p><p class="font-bold text-emerald-400 text-sm">${formatUSD(deben)}</p></div>
+        <div class="${CARD} !p-3"><p class="text-[10px] text-slate-400">Debo</p><p class="font-bold text-rose-300 text-sm">${formatUSD(dt.saldo)}</p></div>
+        <div class="${CARD} !p-3"><p class="text-[10px] text-slate-400">Neto</p><p class="font-bold text-sm ${neto >= 0 ? "text-emerald-400" : "text-rose-300"}">${formatUSD(neto)}</p></div></div>
+        ${venc > 0 ? `<p class="text-xs text-rose-400 text-center">Vencido por cobrar: ${formatUSD(venc)}</p>` : ""}
+        <p class="text-[11px] text-slate-500 text-center">Estos montos no afectan tu balance ni tus repositorios, salvo que deposites un abono en uno.</p>
+        <details class="${CARD}"><summary class="font-semibold text-slate-100 cursor-pointer">+ Nuevo cobro</summary><div class="space-y-2 pt-2"><input id="nNom" placeholder="¿Quién te debe?" class="${inp}"><div class="flex gap-2"><input id="nMonto" type="number" step="any" min="0" placeholder="Monto" class="${inp}"><select id="nMon" class="${inp}" style="max-width:90px"><option>USD</option><option>COP</option><option>Bs</option></select></div><input id="nVence" type="date" class="${inp}"><input id="nNota" placeholder="Nota (opcional)" class="${inp}"><button onclick="cbNuevo()" class="${BTNG}">Registrar cobro</button></div></details>
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">Me deben</p>${cards || '<p class="text-xs text-slate-500">Aún no registras cobros.</p>'}`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.cbOp = (id, m) => { cbOpen = cbOpen && cbOpen.id === id && cbOpen.mode === m ? null : { id, mode: m }; renderCobros(); };
+    window.cbNuevo = async () => {
+      if (!ensureDb()) return;
+      const g = (x) => document.getElementById(x).value, n = g("nNom").trim(), m = Number(g("nMonto"));
+      if (!n || !(m > 0)) return showToast("Indica quién y cuánto", true);
+      await push(ref(db, "presupuesto_pareja/cobros"), { nombre: n, monto: m, moneda: g("nMon"), vence: g("nVence"), nota: g("nNota").trim() });
+      showToast("Cobro registrado");
+    };
+    window.cbGuardar = async (id) => {
+      if (!ensureDb()) return;
+      const g = (x) => document.getElementById(x).value, m = Number(g("cbMonto"));
+      if (!g("cbNom").trim() || !(m > 0)) return showToast("Nombre y monto son obligatorios", true);
+      await update(ref(db, "presupuesto_pareja/cobros/" + id), { nombre: g("cbNom").trim(), monto: m, moneda: g("cbMoneda"), vence: g("cbVence"), nota: g("cbNota").trim() });
+      cbOpen = null; renderCobros(); showToast("Cobro actualizado");
+    };
+    window.cbAbonar = async (id) => {
+      if (!ensureDb()) return;
+      const c = CB[id], g = (x) => document.getElementById(x).value, m = Number(g("cbMon")), rid = g("cbRep") || null, u = cbUsd(m, c.moneda);
+      if (!(m > 0)) return showToast("Indica el monto del abono", true);
+      if (rid && !(u > 0)) return showToast("Falta la tasa del día para convertir", true);
+      await push(ref(db, `presupuesto_pareja/cobros/${id}/abonos`), { monto: m, fecha: g("cbFec") || ckToday(), rid, usd: rid ? u : 0 });
+      if (rid) await applyRepoDelta(rid, u);
+      cbOpen = null; renderCobros(); showToast("Abono registrado");
+    };
+    window.cbDelAb = async (id, aid) => {
+      if (!ensureDb() || !confirm("¿Eliminar este abono?")) return;
+      const x = (CB[id].abonos || {})[aid];
+      if (x && x.rid && x.usd) await applyRepoDelta(x.rid, -x.usd);
+      await remove(ref(db, `presupuesto_pareja/cobros/${id}/abonos/${aid}`));
+    };
+    window.cbDel = async (id) => { if (ensureDb() && confirm("¿Eliminar este cobro y su historial?")) await remove(ref(db, "presupuesto_pareja/cobros/" + id)); };
+
+    function cbTotalUsd() { try { return Object.values(CB).reduce((s, c) => s + cbUsd(Math.max(0, c.monto - cbPaid(c)), c.moneda), 0); } catch (e) { return 0; } }
+    window.irA = (tab, id) => {
+      switchTab(tab);
+      setTimeout(() => {
+        const el = document.getElementById(id); if (!el) return;
+        const d = el.closest("details"); if (d) d.open = true;
+        el.style.scrollMarginTop = "110px"; el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
     };
   </script>
 </body>
