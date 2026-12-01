@@ -1197,7 +1197,11 @@
       localStorage.setItem(REPO_DIRECT_SALDO_KEY, JSON.stringify(map));
     }
 
-    function getExcludedRepoIds() {
+    // El "ojito" (repositorio fuera de balance) ahora se guarda en Firebase (config/repos_excluidos),
+    // así que es el mismo en todos los dispositivos. localStorage queda solo como copia y para migrar.
+    let excludedCache = null, unsubExcluded = null;
+    const EXCL_PATH = "presupuesto_pareja/config/repos_excluidos";
+    function readLocalExcluded() {
       try {
         const arr = JSON.parse(localStorage.getItem(EXCLUDED_REPOS_KEY) || "[]");
         return Array.isArray(arr) ? arr : [];
@@ -1205,9 +1209,39 @@
         return [];
       }
     }
+    function writeExcludedRemote(list) {
+      if (!db) return;
+      const o = { _ok: true };
+      list.forEach((id) => { o[id] = true; });
+      set(ref(db, EXCL_PATH), o).catch(() => {});
+    }
+    function getExcludedRepoIds() {
+      return excludedCache ? excludedCache : readLocalExcluded();
+    }
 
     function setExcludedRepoIds(ids) {
-      localStorage.setItem(EXCLUDED_REPOS_KEY, JSON.stringify([...new Set(ids)]));
+      const list = [...new Set(ids)];
+      excludedCache = list;
+      try { localStorage.setItem(EXCLUDED_REPOS_KEY, JSON.stringify(list)); } catch { /* sin espacio */ }
+      writeExcludedRemote(list);
+    }
+
+    function subscribeExcluded() {
+      if (!db) return;
+      if (unsubExcluded) { try { unsubExcluded(); } catch (e) { /* ya cerrada */ } }
+      unsubExcluded = onValue(ref(db, EXCL_PATH), (snap) => {
+        const v = snap.val();
+        if (v) {
+          excludedCache = Object.keys(v).filter((k) => k !== "_ok");
+          try { localStorage.setItem(EXCLUDED_REPOS_KEY, JSON.stringify(excludedCache)); } catch { /* sin espacio */ }
+        } else {
+          // Aún no existe en Firebase: se sube lo que este dispositivo ya tenía marcado (migración única).
+          const local = readLocalExcluded();
+          excludedCache = local;
+          if (local.length) writeExcludedRemote(local);
+        }
+        try { renderRepositorios(); renderFxDeudaCard(); if (window.lucide) lucide.createIcons(); } catch (e) { /* aún cargando */ }
+      });
     }
 
     function isRepoIncludedInBalance(repoId) {
@@ -1740,6 +1774,7 @@
 
         subscribeToPeriod(currentPeriod);
         subscribeToProjects();
+        subscribeExcluded();
         subscribeCocina();
         subscribeCobros();
         subscribeToRepositorios();
