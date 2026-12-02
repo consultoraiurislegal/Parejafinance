@@ -752,6 +752,8 @@
         <p class="py-8 text-center text-xs text-slate-500">Cargando análisis...</p>
       </div>
 
+      <div id="usoCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3"></div>
+
       <div id="lavCard" class="bg-slate-900 border border-sky-500/30 rounded-2xl p-4 space-y-3"></div>
     </section>
 
@@ -1777,6 +1779,7 @@
         subscribeExcluded();
         subscribeCocina();
         subscribeCobros();
+        subscribeUso();
         subscribeToRepositorios();
         subscribeToTransferencias();
         subscribeFxDeudas();
@@ -3826,6 +3829,7 @@
 
     // ==================== FUNCIONES GLOBALES WINDOW ====================
     window.switchTab = (tabName) => {
+      try { usoSetTab(tabName); } catch (e) { /* aún cargando */ }
       ["dashboard", "movimientos", "presupuesto", "proyectos", "analisis", "cocina", "cobros"].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle("hidden", v !== tabName);
       });
@@ -3838,7 +3842,7 @@
         renderProyectos();
         if (window.lucide) lucide.createIcons();
       }
-      if (tabName === "analisis") anOpen();
+      if (tabName === "analisis") { anOpen(); try { renderUso(); } catch (e) { /* aún cargando */ } }
       if (tabName === "cocina") renderCocina();
       if (tabName === "cobros") renderCobros();
       if (tabName === "movimientos") {
@@ -4649,12 +4653,51 @@
             <input type="number" step="any" min="0" id="lavMant" value="${c.mantenimiento}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
           <div class="col-span-2"><label class="text-[11px] text-slate-400">Sincronizar desde el mes</label>
             <input type="month" id="lavDesde" value="${c.desde}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div></div>
-        <p class="text-[11px] text-slate-500">Se usa la tasa del día del Resumen; esta solo sirve si esa no está definida. Cada cambio del neto se registra como ingreso del día. Los meses anteriores al elegido no se registran.</p>
+        <p class="text-[11px] text-slate-500">Se usa la tasa del día del Resumen; esta solo sirve si esa no está definida. Cada cambio del neto del mes actual se registra como ingreso del día, también si es negativo. Los meses cerrados ya no se ajustan.</p>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="lavSave()" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar y sincronizar</button>
-          <button type="button" onclick="lavNotifPermission()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">${notif === "granted" ? "Avisos del teléfono activos" : "Activar avisos del teléfono"}</button></div>`;
+          <button type="button" onclick="lavNotifPermission()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">${notif === "granted" ? "Avisos del teléfono activos" : "Activar avisos del teléfono"}</button></div>
+        <button type="button" onclick="lavReset()" class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold active:scale-95 transition">Reiniciar Lavadoras al neto de este mes</button>`;
       if (window.lucide) lucide.createIcons();
     }
+
+    // Deja el saldo de Lavadoras igual al neto del mes actual (sin histórico) y reemplaza los ingresos de Lavarápido de este mes.
+    window.lavReset = async () => {
+      if (!ensureDb() || lavBusy) return;
+      const tm = anYmd(new Date()).slice(0, 7);
+      if (currentPeriod !== tm) return showToast("Cambia al mes actual para reiniciar", true);
+      if (!lavCfg || !(lavReady.p && lavReady.r)) return showToast("Espera a que carguen los datos de Lavarápido", true);
+      const tasa = fxCop() || Number(lavCfg.tasa) || 0;
+      if (!(tasa > 0)) return showToast("Falta la tasa del día en el Resumen", true);
+      const repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
+      if (!repoId) return showToast("No existe el repositorio Lavadoras", true);
+      if (!repoHasStoredSaldo(repoId)) return showToast("Este repositorio calcula su saldo con los movimientos; no se puede reiniciar así", true);
+      const cop = Math.round(lavNeto(tm).neto), usd = round2(cop / tasa);
+      if (!confirm(`El saldo de Lavadoras quedará en ${formatUSD(usd)} (${cop.toLocaleString("en-US")} COP, el neto de ${anMonthLabel(tm, true)}) y se reemplazarán los ingresos de Lavarápido de este mes. ¿Continuar?`)) return;
+      lavBusy = true;
+      try {
+        const upd = {};
+        Object.entries(state.ingresos || {}).forEach(([id, i]) => { if (i.origen === "lavarapido_sync") upd[`${tm}/ingresos/${id}`] = null; });
+        if (cop !== 0) {
+          const key = push(ref(db, `presupuesto_pareja/${tm}/ingresos`)).key;
+          upd[`${tm}/ingresos/${key}`] = {
+            fecha: anYmd(new Date()), categoria: "Alquiler Lavadoras", monto: usd, usuario: "Compartido",
+            desc: `Neto Lavarápido ${anMonthLabel(tm, true)}: ${cop >= 0 ? "+" : "-"}${Math.abs(cop).toLocaleString("en-US")} COP a ${tasa}`,
+            repositorioId: repoId, repositorioNombre: state.repositorios[repoId].nombre, origen: "lavarapido_sync", mesNeto: tm, deltaCop: cop, tasa
+          };
+        }
+        upd[`repositorios_globales/${repoId}/saldo`] = usd;
+        await set(ref(db, `presupuesto_pareja/config/lavSync/${tm}`), { cop, ts: Date.now() });
+        await update(ref(db, "presupuesto_pareja"), upd);
+        try { localStorage.setItem(`lavSeenSum_${tm}`, String(cop !== 0 ? usd : 0)); } catch (e) { /* sin almacenamiento */ }
+        anCache = {};
+        showToast("Lavadoras reiniciado al neto del mes");
+      } catch (err) {
+        showToast("No se pudo reiniciar: " + err.message, true);
+      } finally {
+        lavBusy = false; renderLavCard(); anAutoRefresh();
+      }
+    };
 
     window.lavSave = async () => {
       if (!ensureDb()) return;
@@ -4896,8 +4939,8 @@
         const repoNombre = (state.repositorios[repoId] && state.repositorios[repoId].nombre) || "Lavadoras";
         const repoLegacy = !!state.repositorios[repoId] && !repoHasStoredSaldo(repoId);
         const cambios = [];
-        for (let m = lavCfg.desde; m <= tm; m = anAddMonths(m, 1)) {
-          const local = Math.max(0, Math.round(lavNeto(m).neto));
+        if (tm >= lavCfg.desde) for (const m of [tm]) { // solo el mes actual: los meses cerrados no se vuelven a ajustar
+          const local = Math.round(lavNeto(m).neto);
           const sRef = ref(db, `presupuesto_pareja/config/lavSync/${m}`);
           await get(sRef); // precarga para que la transacción vea el valor real
           const legacy = (await get(ref(db, `presupuesto_pareja/${m}/ingresos/lavarapido_sync`))).val();
@@ -4925,7 +4968,7 @@
         }
         anCache = {};
         const cm = lavNeto(tm);
-        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · neto de ${anMonthLabel(tm, true)}: ${formatUSD(Math.max(0, cm.neto / tasa))}`;
+        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · neto de ${anMonthLabel(tm, true)}: ${Math.round(cm.neto).toLocaleString("en-US")} COP (${formatUSD(cm.neto / tasa)})`;
         lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos · tasa ${tasa.toLocaleString("en-US")} COP`);
         cambios.forEach((c) => lavAnnounce(c));
         renderLavCard();
@@ -5335,6 +5378,100 @@
         el.style.scrollMarginTop = "110px"; el.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 150);
     };
+
+    // ==================== USO DE LA APP (tiempo y visitas por persona y pestaña) ====================
+    const USO_TABS = [["dashboard", "Resumen"], ["analisis", "Análisis"], ["movimientos", "Registrar"], ["presupuesto", "Topes"], ["proyectos", "Proyectos"], ["cocina", "Cocina"], ["cobros", "Cobros"]];
+    const USO_PATH = "presupuesto_pareja/uso";
+    let USO = {}, usoUser = null, usoTab = "dashboard", usoLast = Date.now(), usoAcc = {}, usoVis = { dashboard: 1 }, usoSes = false, usoPer = 7, unsubUso = null;
+    try { usoUser = localStorage.getItem("usoUser") || null; } catch (e) { /* sin almacenamiento */ }
+
+    function usoTick() {
+      const now = Date.now(), dt = Math.min(15, (now - usoLast) / 1000);
+      usoLast = now;
+      if (usoUser && document.visibilityState === "visible") usoAcc[usoTab] = (usoAcc[usoTab] || 0) + dt;
+    }
+    function usoSetTab(t) { usoTick(); usoTab = t; usoVis[t] = (usoVis[t] || 0) + 1; }
+    function usoFlush() {
+      usoTick();
+      if (!db || !usoUser) return;
+      const day = ckToday(), upd = {}, acc = usoAcc, vis = usoVis; let any = false;
+      Object.entries(acc).forEach(([t, s]) => { const r = Math.floor(s); if (r > 0) { upd[`${usoUser}/${day}/${t}/s`] = increment(r); any = true; } });
+      Object.entries(vis).forEach(([t, v]) => { if (v > 0) { upd[`${usoUser}/${day}/${t}/v`] = increment(v); any = true; } });
+      if (!usoSes) { upd[`${usoUser}/${day}/_ses`] = increment(1); usoSes = true; any = true; }
+      if (!any) return;
+      usoAcc = {}; usoVis = {};
+      Object.entries(acc).forEach(([t, s]) => { usoAcc[t] = s - Math.floor(s); });
+      update(ref(db, USO_PATH), upd).catch(() => {
+        Object.entries(acc).forEach(([t, s]) => { usoAcc[t] = (usoAcc[t] || 0) + Math.floor(s); });
+        Object.entries(vis).forEach(([t, v]) => { usoVis[t] = (usoVis[t] || 0) + v; });
+      });
+    }
+    function subscribeUso() {
+      if (!db) return;
+      if (unsubUso) unsubUso();
+      unsubUso = onValue(ref(db, USO_PATH), (s) => { USO = s.val() || {}; renderUso(); });
+    }
+
+    const usoDur = (s) => { s = Math.round(s); if (s < 60) return s + " s"; if (s < 3600) return Math.round(s / 60) + " min"; return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min"; };
+    function usoAgg(user) {
+      let start = "";
+      if (usoPer > 0) { const d = new Date(); d.setDate(d.getDate() - (usoPer - 1)); start = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+      const out = { tot: 0, dias: 0, ses: 0, tabs: {} };
+      Object.entries(USO[user] || {}).forEach(([day, o]) => {
+        if (day < start) return;
+        let act = false;
+        Object.entries(o).forEach(([k, x]) => {
+          if (k === "_ses") { out.ses += Number(x || 0); return; }
+          const t = out.tabs[k] = out.tabs[k] || { s: 0, v: 0 };
+          t.s += Number(x.s || 0); t.v += Number(x.v || 0); out.tot += Number(x.s || 0);
+          if (x.s > 0) act = true;
+        });
+        if (act) out.dias++;
+      });
+      return out;
+    }
+    function renderUso() {
+      const box = document.getElementById("usoCard");
+      if (!box) return;
+      const C = usoAgg("Charles"), M = usoAgg("Mariana");
+      const per = [[1, "Hoy"], [7, "7 días"], [30, "30 días"], [0, "Todo"]];
+      const tile = (n, a, col) => `<div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3"><p class="text-[11px] ${col} font-semibold">${n}</p><p class="text-lg font-bold text-white">${usoDur(a.tot)}</p><p class="text-[10px] text-slate-400">${a.dias} día${a.dias === 1 ? "" : "s"} activo${a.dias === 1 ? "" : "s"} · ${a.ses} apertura${a.ses === 1 ? "" : "s"}</p></div>`;
+      const cell = (a, t, col) => { const x = a.tabs[t] || { s: 0, v: 0 }; return `<span class="text-right ${x.s || x.v ? col : "text-slate-600"}">${x.s ? usoDur(x.s) : "—"} · ${x.v}×</span>`; };
+      const rows = USO_TABS.map(([t, n]) => `<div class="grid grid-cols-[1fr_1.2fr_1.2fr] gap-2 text-xs py-1.5 border-b border-slate-800"><span class="text-slate-300">${n}</span>${cell(C, t, "text-emerald-300")}${cell(M, t, "text-fuchsia-300")}</div>`).join("");
+      box.innerHTML = `<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-white">Uso de la app</h3>
+        <div class="flex gap-1">${per.map(([d, n]) => `<button onclick="usoSetPer(${d})" class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${usoPer === d ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300"}">${n}</button>`).join("")}</div></div>
+        <div class="grid grid-cols-2 gap-2">${tile("Charles", C, "text-emerald-300")}${tile("Mariana", M, "text-fuchsia-300")}</div>
+        <div class="grid grid-cols-[1fr_1.2fr_1.2fr] gap-2 text-[10px] uppercase tracking-wider text-slate-500"><span>Pestaña</span><span class="text-right">Charles</span><span class="text-right">Mariana</span></div>${rows}
+        <p class="text-[10px] text-slate-500">Tiempo · visitas (veces que se abrió la pestaña). Mide solo con la app abierta y a la vista. Lo ven los dos.</p>
+        <p class="text-[11px] text-slate-400">Este teléfono: <b class="text-slate-200">${usoUser || "sin asignar"}</b> · <button onclick="usoChange()" class="text-sky-400 underline">cambiar</button></p>`;
+    }
+    window.usoSetPer = (d) => { usoPer = d; renderUso(); };
+    window.usoSetUser = (n) => {
+      usoFlush(); usoUser = n; usoLast = Date.now(); usoSes = false;
+      try { localStorage.setItem("usoUser", n); } catch (e) { /* sin almacenamiento */ }
+      const a = document.getElementById("usoAsk"); if (a) a.remove();
+      renderUso();
+    };
+    window.usoSkip = () => { try { sessionStorage.setItem("usoSkip", "1"); } catch (e) { /* sin almacenamiento */ } const a = document.getElementById("usoAsk"); if (a) a.remove(); };
+    function usoAsk(force) {
+      if (!force && (usoUser || sessionStorage.getItem("usoSkip"))) return;
+      if (document.getElementById("usoAsk")) return;
+      const d = document.createElement("div");
+      d.id = "usoAsk"; d.className = "fixed inset-0 z-[100] bg-slate-950/90 flex items-center justify-center p-6";
+      d.innerHTML = `<div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 w-full max-w-sm space-y-3 text-center"><p class="text-white font-bold">¿Quién usa este teléfono?</p>
+        <p class="text-xs text-slate-400">Se mide el tiempo de uso de la app de cada uno y lo ven los dos en la pestaña Análisis.</p>
+        <button onclick="usoSetUser('Charles')" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold">Charles</button>
+        <button onclick="usoSetUser('Mariana')" class="w-full py-3 rounded-xl bg-fuchsia-400 text-slate-950 font-bold">Mariana</button>
+        <button onclick="usoSkip()" class="text-xs text-slate-500">Ahora no</button></div>`;
+      document.body.appendChild(d);
+    }
+    window.usoChange = () => { usoFlush(); usoUser = null; try { localStorage.removeItem("usoUser"); } catch (e) { /* sin almacenamiento */ } usoAsk(true); };
+
+    setInterval(usoTick, 5000);
+    setInterval(usoFlush, 30000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") usoFlush(); else usoLast = Date.now(); });
+    window.addEventListener("pagehide", usoFlush);
+    setTimeout(() => usoAsk(false), 1500);
   </script>
 </body>
 </html>
