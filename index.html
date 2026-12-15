@@ -1713,7 +1713,7 @@
 
       const appUrl = window.location.href.split("#")[0].split("?")[0];
       const swCode = `
-        const CACHE_NAME = "finanza-reyesjimenez-v2";
+        const CACHE_NAME = "finanza-reyesjimenez-v3";
         const CORE_ASSETS = [
           ${JSON.stringify(appUrl)},
           "https://cdn.tailwindcss.com/3.4.17",
@@ -4294,7 +4294,93 @@
       }
       return { ranges, labels, nombre, unidad };
     }
-    window.anSetFlow = (k) => { anFlow = k; anRefresh(false); };
+
+    // ---------- Gráficos desplazables (Ingresos vs gastos / Gasto vs anterior) ----------
+    const AN_SLOT = { dia: 30, sem: 54, mes: 66, anio: 96 };
+    const AN_STEP = { dia: 60, sem: 26, mes: 12, anio: 3 };
+    const AN_CAP = Object.fromEntries(Object.entries(AN_SLOT).map(([k, v]) => [k, Math.floor(16000 / (v * 2))]));
+    const AN_UNIT = { dia: "día", sem: "semana", mes: "mes", anio: "año" };
+    const anExt = { dia: 60, sem: 26, mes: 24, anio: 5 };
+    const anScroll = {}, anAnchor = {};
+    let anFlow2 = "sem", anExtending = false;
+    const anExtN = (mode) => Math.min(anExt[mode], AN_CAP[mode]);
+
+    // n bloques consecutivos (del más antiguo al más reciente) que terminan en el bloque que contiene endStr
+    function anBuckets(mode, endStr, n) {
+      const end = anParse(endStr), out = [];
+      const dow = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+      for (let k = -(n - 1); k <= 0; k++) {
+        if (mode === "dia") {
+          const d = anAddDays(end, k), s = anYmd(d);
+          out.push({ s, e: s, label: d.getDate() === 1 || k === -(n - 1) ? anDayLabel(s) : String(d.getDate()), title: `${dow[d.getDay()]}, ${anDayLabel(s)} ${d.getFullYear()}` });
+        } else if (mode === "sem") {
+          const mon = anAddDays(end, -((end.getDay() + 6) % 7));
+          const s = anAddDays(mon, k * 7), e = anAddDays(s, 6);
+          out.push({ s: anYmd(s), e: anYmd(e), label: anDayLabel(anYmd(s)), title: `Semana ${anDayLabel(anYmd(s))} – ${anDayLabel(anYmd(e))} ${e.getFullYear()}` });
+        } else if (mode === "anio") {
+          const y = end.getFullYear() + k;
+          out.push({ s: `${y}-01-01`, e: `${y}-12-31`, label: String(y), title: String(y) });
+        } else {
+          const m = anAddMonths(endStr.slice(0, 7), k);
+          out.push({ s: `${m}-01`, e: `${m}-31`, label: anMonthLabel(m) + (m.slice(5) === "01" || k === -(n - 1) ? " " + m.slice(2, 4) : ""), title: anMonthLabel(m, true) });
+        }
+      }
+      return out;
+    }
+
+    function anNiceAxis(v) {
+      v = Math.max(v, 10);
+      const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+      const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+      return { step, max: Math.ceil(v / step) * step };
+    }
+
+    function anBox(id, n, mode) {
+      return `<div class="flex items-start" style="height:216px">
+        <div class="shrink-0" style="width:46px;height:208px"><canvas id="${id}y"></canvas></div>
+        <div id="${id}s" class="an-scroll flex-1 min-w-0" style="overflow-x:auto;overflow-y:hidden;cursor:grab;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain">
+          <div style="width:${n * AN_SLOT[mode]}px;min-width:100%;height:208px;position:relative"><canvas id="${id}"></canvas></div></div></div>`;
+    }
+
+    function anExtend(mode) {
+      if (anExtending || anExt[mode] >= AN_CAP[mode]) return;
+      anExtending = true;
+      [["anC1", anFlow], ["anC2", anFlow2]].forEach(([id, m]) => {
+        const s = document.getElementById(id + "s");
+        if (m === mode && s) anAnchor[id] = { sw: s.scrollWidth, sl: s.scrollLeft };
+      });
+      anExt[mode] = Math.min(AN_CAP[mode], anExt[mode] + AN_STEP[mode]);
+      Promise.resolve(anRefresh(false)).finally(() => { anExtending = false; });
+    }
+
+    function anMakeScroll(id, mode, labels, datasets, ax, tooltip, canExt) {
+      const tick = "#94a3b8", grid = "rgba(148,163,184,0.12)";
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const xT = (c) => ({ color: c, autoSkip: false, maxRotation: 0, minRotation: 0, font: { size: 10 } });
+      const base = { responsive: true, maintainAspectRatio: false, animation: false, devicePixelRatio: dpr, layout: { padding: { top: 6, right: 4 } } };
+      // Eje Y fijo (no se desplaza)
+      anChart(id + "y", { type: "bar", data: { labels: ["0"], datasets: [] }, options: { ...base, events: [], plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: xT("rgba(0,0,0,0)") },
+        y: { min: 0, max: ax.max, grid: { display: false }, border: { display: false }, ticks: { color: tick, stepSize: ax.step, font: { size: 10 }, callback: (v) => "$" + (v >= 1000 ? v / 1000 + "k" : v) }, afterFit: (a) => { a.width = 46; } } } } });
+      anChart(id, { type: "bar", data: { labels, datasets }, options: { ...base, plugins: { legend: { display: false }, tooltip }, scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: xT(tick) },
+        y: { min: 0, max: ax.max, grid: { color: grid }, border: { display: false }, ticks: { display: false, stepSize: ax.step, padding: 0 }, afterFit: (a) => { a.width = 0; } } } } });
+      const s = document.getElementById(id + "s"); if (!s) return;
+      const a = anAnchor[id];
+      if (a) { s.scrollLeft = s.scrollWidth - a.sw + a.sl; delete anAnchor[id]; }
+      else if (anScroll[id] == null) s.scrollLeft = s.scrollWidth;
+      else s.scrollLeft = anScroll[id];
+      s.addEventListener("scroll", () => {
+        anScroll[id] = s.scrollWidth - s.clientWidth - s.scrollLeft < 6 ? null : s.scrollLeft;
+        if (canExt && s.scrollLeft < 40) anExtend(mode);
+      }, { passive: true });
+      let down = false, sx = 0, sl0 = 0;   // arrastrar con el mouse (en el celular se usa el dedo)
+      s.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") return; down = true; sx = e.clientX; sl0 = s.scrollLeft; s.style.cursor = "grabbing"; });
+      s.addEventListener("pointermove", (e) => { if (down) s.scrollLeft = sl0 - (e.clientX - sx); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => s.addEventListener(ev, () => { down = false; s.style.cursor = "grab"; }));
+    }
+    window.anSetFlow = (k) => { anFlow = k; anScroll.anC1 = null; anRefresh(false); };
+    window.anSetFlow2 = (k) => { anFlow2 = k; anScroll.anC2 = null; anRefresh(false); };
 
     async function anGetMonth(m) {
       if (m === currentPeriod) return { categorias: state.categorias, gastos: state.gastos, ingresos: state.ingresos, asignaciones: state.asignaciones };
@@ -4341,11 +4427,12 @@
         const r = anRange();
         const today = anYmd(new Date()), tm = today.slice(0, 7);
         const e1 = r.e.slice(0, 7);
-        const flowFirst = anFlowSpec(anFlow, r.e > today ? today : r.e).ranges[0][0].slice(0, 7);
+        const endCap0 = r.e > today ? today : r.e;
+        const flowFirst = [anBuckets(anFlow, endCap0, anExtN(anFlow))[0].s, anBuckets(anFlow2, endCap0, anExtN(anFlow2) + 1)[0].s].sort()[0].slice(0, 7);
         const first = [anAddMonths(e1 > tm ? tm : e1, -5), r.ps.slice(0, 7), anAddMonths(tm, -2), flowFirst].sort()[0];
         const last = [e1, tm].sort().pop();
         const months = [];
-        for (let m = first; m <= last && months.length < 60; m = anAddMonths(m, 1)) months.push(m);
+        for (let m = first; m <= last && months.length < 400; m = anAddMonths(m, 1)) months.push(m);
         const entries = await Promise.all(months.map(async (m) => [m, await anGetMonth(m)]));
         anRender(r, Object.fromEntries(entries), months);
       } catch (err) {
@@ -4485,6 +4572,26 @@
       if (cercano) ins.push({ t: "info", x: `${cercano.n}: ${cercano.pct.toFixed(0)}% de la meta. Con tu ritmo actual la alcanzas ${cercano.eta}.` });
       const insTop = ins.slice(0, 6);
 
+      // ---- Gráficos desplazables: ingresos vs gastos y gasto vs bloque anterior del mismo tipo
+      const endCap = r.e > today ? today : r.e;
+      const minData = [...G, ...I].reduce((m, x) => (!m || x.fecha < m ? x.fecha : m), "");
+      const trimFrom = (bk, from) => { if (!minData) return Math.max(from, bk.length - 6); let i = from; while (i < bk.length - 6 && bk[i].e < minData) i++; return i; };
+      const m1 = anFlow, n1 = anExtN(m1), bk1 = anBuckets(m1, endCap, n1), t1 = trimFrom(bk1, 0), d1 = bk1.slice(t1);
+      const s1Ing = d1.map((b) => round2(tot(I, b.s, b.e))), s1Gas = d1.map((b) => round2(tot(G, b.s, b.e)));
+      const ax1 = anNiceAxis(Math.max(...s1Ing, ...s1Gas) * 1.08), canExt1 = t1 === 0 && !!minData && n1 < AN_CAP[m1];
+      const m2 = anFlow2, n2 = anExtN(m2), bk2 = anBuckets(m2, endCap, n2 + 1), t2 = trimFrom(bk2, 1), d2 = bk2.slice(t2);
+      const s2Cur = [], s2Prev = [], s2Note = [];
+      d2.forEach((b, i) => {
+        const pb = bk2[t2 + i - 1];
+        s2Cur.push(round2(tot(G, b.s, b.e)));
+        if (today >= b.s && today < b.e) {   // bloque en curso: se compara hasta el mismo punto del anterior
+          const pe = anYmd(anAddDays(anParse(pb.s), anDiffDays(b.s, today)));
+          s2Prev.push(round2(tot(G, pb.s, pe < pb.e ? pe : pb.e))); s2Note.push("en curso · comparado hasta el mismo día");
+        } else { s2Prev.push(round2(tot(G, pb.s, pb.e))); s2Note.push(""); }
+      });
+      const ax2 = anNiceAxis(Math.max(...s2Cur, ...s2Prev) * 1.08), canExt2 = t2 === 1 && !!minData && n2 < AN_CAP[m2];
+      const modeBtns = (cur, fn) => [["dia", "Días"], ["sem", "Semanas"], ["mes", "Meses"], ["anio", "Años"]].map(([k, n]) => `<button type="button" onclick="${fn}('${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${cur === k ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300 border border-slate-700"}">${n}</button>`).join("");
+      const legend = (items) => `<div class="flex gap-3 text-[11px] text-slate-400">${items.map(([c, t]) => `<span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background:${c}"></span>${t}</span>`).join("")}<span class="ml-auto text-slate-500">← desliza →</span></div>`;
       // ---- HTML
       const insC = { danger: "bg-rose-500/10 border-rose-500/40 text-rose-200", warn: "bg-amber-500/10 border-amber-500/40 text-amber-200", ok: "bg-emerald-500/10 border-emerald-500/40 text-emerald-200", info: "bg-sky-500/10 border-sky-500/40 text-sky-200" };
       const insI = { danger: "alert-triangle", warn: "alert-circle", ok: "check-circle-2", info: "info" };
@@ -4518,15 +4625,21 @@
         <div class="grid grid-cols-2 gap-2">${kpiHtml}</div>
         ${r.parcial ? `<p class="text-[11px] text-slate-500 -mt-3">Periodo en curso: se compara hasta el mismo día del periodo anterior.</p>` : ""}
         <div class="space-y-2"><h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Para decidir</h3>${insHtml}</div>
+        <style>.an-scroll::-webkit-scrollbar{height:4px}.an-scroll::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}</style>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos vs gastos · ${flow.nombre}</h3>
-            <div class="flex gap-1">${[["dia", "Días"], ["sem", "Semanas"], ["mes", "Meses"], ["anio", "Años"]].map(([k, n]) => `<button type="button" onclick="anSetFlow('${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${anFlow === k ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300 border border-slate-700"}">${n}</button>`).join("")}</div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos vs gastos · por ${AN_UNIT[m1]}</h3>
+            <div class="flex gap-1">${modeBtns(m1, "anSetFlow")}</div>
           </div>
-          <div class="relative h-52"><canvas id="anC1"></canvas></div></div>
+          ${legend([["#34d399", "Ingresos"], ["#fb923c", "Gastos"]])}
+          ${anBox("anC1", d1.length, m1)}</div>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gasto por ${mode === "dia" ? "día" : mode === "sem" ? "semana" : "mes"} · periodo vs anterior</h3>
-          <div class="relative h-52"><canvas id="anC2"></canvas></div></div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gasto por ${AN_UNIT[m2]} · vs ${AN_UNIT[m2]} anterior</h3>
+            <div class="flex gap-1">${modeBtns(m2, "anSetFlow2")}</div>
+          </div>
+          ${legend([["#38bdf8", "Este " + AN_UNIT[m2]], ["#64748b", "Anterior"]])}
+          ${anBox("anC2", d2.length, m2)}</div>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Categorías · cambio vs anterior</h3>${catHtml}</div>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
@@ -4552,8 +4665,11 @@
       const axes = { x: { grid: { display: false }, ticks: { color: tick, autoSkip: false, maxRotation: 0 } }, y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, callback: (v) => "$" + v } } };
       const tip = { callbacks: { label: (c) => ` ${c.dataset.label}: ${formatUSD(c.parsed.y ?? c.parsed)}` } };
       const axes1 = { ...axes, x: { ...axes.x, ticks: { ...axes.x.ticks, autoSkip: true, maxTicksLimit: 14 } } };
-      anChart("anC1", { type: "bar", data: { labels: mLabels, datasets: [{ label: "Ingresos", data: mIng, backgroundColor: "#34d399", borderRadius: 4, maxBarThickness: 18 }, { label: "Gastos", data: mGas, backgroundColor: "#fb923c", borderRadius: 4, maxBarThickness: 18 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: tip }, scales: axes1 } });
-      anChart("anC2", { type: "bar", data: { labels: bLabels, datasets: [{ label: "Periodo", data: bCur.map(round2), backgroundColor: "#38bdf8", borderRadius: 4, maxBarThickness: 22 }, { label: "Anterior", data: bPrev.map(round2), backgroundColor: "#64748b", borderRadius: 4, maxBarThickness: 22 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: tip }, scales: axes } });
+      const tipBase = { callbacks: {} };
+      anMakeScroll("anC1", m1, d1.map((b) => b.label), [{ label: "Ingresos", data: s1Ing, backgroundColor: "#34d399", borderRadius: 4, maxBarThickness: 26 }, { label: "Gastos", data: s1Gas, backgroundColor: "#fb923c", borderRadius: 4, maxBarThickness: 26 }], ax1,
+        { callbacks: { title: (it) => d1[it[0].dataIndex].title, label: (c) => ` ${c.dataset.label}: ${formatUSD(c.parsed.y)}`, afterBody: (it) => { const i = it[0].dataIndex; return `Balance: ${formatUSD(s1Ing[i] - s1Gas[i])}`; } } }, canExt1);
+      anMakeScroll("anC2", m2, d2.map((b) => b.label), [{ label: "Este " + AN_UNIT[m2], data: s2Cur, backgroundColor: "#38bdf8", borderRadius: 4, maxBarThickness: 26 }, { label: "Anterior", data: s2Prev, backgroundColor: "#64748b", borderRadius: 4, maxBarThickness: 26 }], ax2,
+        { callbacks: { title: (it) => d2[it[0].dataIndex].title, label: (c) => ` ${c.dataset.label}: ${formatUSD(c.parsed.y)}`, afterBody: (it) => { const i = it[0].dataIndex, p = anPct(s2Cur[i], s2Prev[i]); const out = [`Variación: ${anFmtPct(p)}${s2Prev[i] === 0 && s2Cur[i] === 0 ? "" : ` (${s2Cur[i] - s2Prev[i] >= 0 ? "+" : "-"}${formatUSD(Math.abs(s2Cur[i] - s2Prev[i]))})`}`]; if (s2Note[i]) out.push(s2Note[i]); return out; } } }, canExt2);
       if (srcTot > 0) anChart("anC3", { type: "doughnut", data: { labels: srcArr.map((x) => x.n), datasets: [{ data: srcArr.map((x) => round2(x.v)), backgroundColor: srcArr.map((_, i) => palette[i % palette.length]), borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.label}: ${formatUSD(c.parsed)}` } } } } });
       if (window.lucide) lucide.createIcons();
 
