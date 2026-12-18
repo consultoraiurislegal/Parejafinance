@@ -72,7 +72,6 @@
     <!-- VISTA 1: DASHBOARD EJECUTIVO -->
     <section id="view-dashboard" class="space-y-6">
       <div id="fxDeudaCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3"></div>
-      <div id="lavAlertPanel" class="hidden"></div>
       <div id="alertasPanel" class="hidden"></div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1588,7 +1587,6 @@
 
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("periodSelector").value = currentPeriod;
-      lavRenderBanner();
       document.getElementById("gastoFecha").value = today;
       document.getElementById("proyGastoFecha").value = today;
       document.getElementById("ingresoFecha").value = today;
@@ -2306,7 +2304,6 @@
       renderIngresosList();
       renderProyectos();
       renderRepositorios();
-      lavWatch();
       renderFxDeudaCard();
       renderDeudas();
       anAutoRefresh();
@@ -4030,7 +4027,6 @@
     window.openEditIngresoModal = (id) => {
       const i = state.ingresos[id];
       if (!i) return;
-      if (i.origen === "lavarapido_sync") return showToast("Este ingreso viene de Lavarápido y se actualiza solo.", true);
       document.getElementById("editIngresoId").value = id;
       document.getElementById("editIngresoFecha").value = i.fecha || "";
       document.getElementById("editIngresoCategoria").value = i.categoria || "Salario / Otros";
@@ -4097,9 +4093,6 @@
     };
 
     window.deleteIngreso = async (id) => {
-      if (state.ingresos[id] && state.ingresos[id].origen === "lavarapido_sync") {
-        return showToast("Este ingreso se sincroniza solo desde Lavarápido. Para quitarlo, desactiva la conexión en Análisis.", true);
-      }
       if (!ensureDb() || !confirm("¿Eliminar este registro de ingreso?")) return;
       const ingresoRecord = state.ingresos[id];
       await remove(ref(db, `presupuesto_pareja/${currentPeriod}/ingresos/${id}`));
@@ -4836,104 +4829,114 @@
       await update(ref(db, `presupuesto_pareja/repositorios_globales/${id}`), { saldo: increment(round2(delta)) });
     }
 
-    function lavRenderBanner() {
-      const box = document.getElementById("lavAlertPanel");
-      if (!box) return;
-      let b = null;
-      try { b = JSON.parse(localStorage.getItem(LAV_BANNER_KEY) || "null"); } catch (e) { b = null; }
-      if (!b) { box.className = "hidden"; box.innerHTML = ""; return; }
-      box.className = "";
-      box.innerHTML = `<div class="flex items-start gap-2 rounded-2xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-200">
-        <i data-lucide="washing-machine" class="w-4 h-4 shrink-0 mt-0.5"></i>
-        <span class="flex-1">${escapeHtml(b.txt)}</span>
-        <button type="button" onclick="lavDismiss()" class="text-sky-300 hover:text-white p-0.5" title="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button></div>`;
-      if (window.lucide) lucide.createIcons();
-    }
-    window.lavDismiss = () => { try { localStorage.removeItem(LAV_BANNER_KEY); } catch (e) { /* sin almacenamiento */ } lavRenderBanner(); };
+    let lavMesVista = "";
+    const lavMesActual = () => anYmd(new Date()).slice(0, 7);
 
     function renderLavCard() {
       const box = document.getElementById("lavCard");
       if (!box) return;
-      const c = lavCfg || { ...LAV_DEFAULT, desde: anYmd(new Date()).slice(0, 7) };
-      const notif = ("Notification" in window) ? Notification.permission : "denied";
+      const c = lavCfg || { ...LAV_DEFAULT };
+      const mes = lavMesVista || lavMesActual();
+      const tasa = fxCop() || Number(c.tasa) || 0;
+      const fCop = (v) => `${v < 0 ? "-" : ""}${Math.abs(Math.round(v)).toLocaleString("en-US")} COP`;
+      let resumen;
+      if (!c.activo) {
+        resumen = `<p class="text-[11px] text-slate-500">Lectura desactivada.</p>`;
+      } else if (!(lavCfg && lavReady.p && lavReady.r)) {
+        resumen = `<p class="text-[11px] text-slate-400">Cargando datos de Lavarápido...</p>`;
+      } else {
+        const n = lavNeto(mes);
+        const fila = (l, v, cls) => `<div class="flex items-center justify-between text-xs"><span class="text-slate-400">${l}</span><span class="font-semibold ${cls || "text-slate-200"}">${v}</span></div>`;
+        resumen = `
+          <div class="bg-slate-800/40 border border-sky-500/30 rounded-xl p-3 text-center">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400">Lavadoras · neto de ${escapeHtml(anMonthLabel(mes, true))}</p>
+            <p class="text-2xl font-bold ${n.neto >= 0 ? "text-sky-300" : "text-rose-300"} mt-0.5">${tasa > 0 ? formatUSD(n.neto / tasa) : fCop(n.neto)}</p>
+            ${tasa > 0 ? `<p class="text-[11px] text-slate-400">${fCop(n.neto)} a ${tasa.toLocaleString("en-US")} COP por USD</p>` : `<p class="text-[11px] text-amber-300">Define la tasa del día en el Resumen para verlo en USD</p>`}
+            <p class="text-[10px] text-slate-500 mt-1">Solo informativo: no está registrado como ingreso.</p>
+          </div>
+          <div class="space-y-1.5">
+            ${fila("Cobrado en el mes", fCop(n.dinero))}
+            ${fila("Mantenimiento", "-" + fCop(n.mant).replace("-", ""), "text-rose-300")}
+            ${fila("Repuestos pagados por el operador", "-" + fCop(n.rO).replace("-", ""), "text-rose-300")}
+            ${fila("Repuestos pagados por Lavarápido", "-" + fCop(n.rL).replace("-", ""), "text-rose-300")}
+            ${fila("Base a repartir", fCop(n.base))}
+            ${fila("Tu parte (mitad de la base + repuestos de Lavarápido)", fCop(n.neto), n.neto >= 0 ? "text-sky-300" : "text-rose-300")}
+          </div>`;
+      }
       box.innerHTML = `
         <div class="flex items-center gap-2"><i data-lucide="washing-machine" class="w-5 h-5 text-sky-400"></i>
-          <div><h3 class="text-sm font-bold text-white">Conexión con Lavarápido</h3>
-          <p class="text-[11px] text-slate-400">Trae el neto de Lavarápido al repositorio "Lavadoras" como ingreso mensual.</p></div></div>
+          <div><h3 class="text-sm font-bold text-white">Lavadoras (Lavarápido)</h3>
+          <p class="text-[11px] text-slate-400">Muestra lo que va de lavadoras. No crea ingresos: al cerrar el mes lo registras tú manualmente.</p></div></div>
         <p id="lavStatus" class="text-[11px] ${lavStatusErr ? "text-rose-300" : "text-slate-400"}">${escapeHtml(lavStatusText)}</p>
-        ${lavLastInfo ? `<p class="text-[11px] text-sky-300">${escapeHtml(lavLastInfo)}</p>` : ""}
-        <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" id="lavActivo" class="accent-emerald-500 w-4 h-4" ${c.activo ? "checked" : ""} /> Sincronización activa</label>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-[11px] text-slate-400">Tasa de respaldo (pesos por 1 USD)</label>
-            <input type="number" step="any" min="0.0001" id="lavTasa" value="${c.tasa}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
-          <div><label class="text-[11px] text-slate-400">Mantenimiento mensual (pesos)</label>
-            <input type="number" step="any" min="0" id="lavMant" value="${c.mantenimiento}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
-          <div class="col-span-2"><label class="text-[11px] text-slate-400">Sincronizar desde el mes</label>
-            <input type="month" id="lavDesde" value="${c.desde}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div></div>
-        <p class="text-[11px] text-slate-500">Se usa la tasa del día del Resumen; esta solo sirve si esa no está definida. Cada cambio del neto del mes actual se registra como ingreso del día, también si es negativo. Los meses cerrados ya no se ajustan.</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="lavSave()" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar y sincronizar</button>
-          <button type="button" onclick="lavNotifPermission()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">${notif === "granted" ? "Avisos del teléfono activos" : "Activar avisos del teléfono"}</button></div>
-        <button type="button" onclick="lavReset()" class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold active:scale-95 transition">Reiniciar Lavadoras al neto de este mes</button>`;
+        <div><label class="text-[11px] text-slate-400">Mes a consultar</label>
+          <input type="month" id="lavMesVista" value="${mes}" onchange="lavCambiarMes(this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
+        ${resumen}
+        <details class="bg-slate-800/30 border border-slate-800 rounded-xl">
+          <summary class="px-3 py-2.5 text-xs font-semibold text-slate-300 cursor-pointer list-none">Configuración</summary>
+          <div class="px-3 pb-3 space-y-3">
+            <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" id="lavActivo" class="accent-emerald-500 w-4 h-4" ${c.activo ? "checked" : ""} /> Leer datos de Lavarápido</label>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-slate-400">Tasa de respaldo (pesos por 1 USD)</label>
+                <input type="number" step="any" min="0.0001" id="lavTasa" value="${c.tasa}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div>
+              <div><label class="text-[11px] text-slate-400">Mantenimiento mensual (pesos)</label>
+                <input type="number" step="any" min="0" id="lavMant" value="${c.mantenimiento}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" /></div></div>
+            <p class="text-[11px] text-slate-500">Se usa la tasa del día del Resumen; la de respaldo solo sirve si esa no está definida.</p>
+            <button type="button" onclick="lavSave()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold active:scale-95 transition">Guardar</button>
+          </div>
+        </details>
+        <button type="button" onclick="lavLimpiar()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold active:scale-95 transition">Eliminar ingresos automáticos anteriores de Lavarápido</button>`;
       if (window.lucide) lucide.createIcons();
     }
 
-    // Deja el saldo de Lavadoras igual al neto del mes actual (sin histórico) y reemplaza los ingresos de Lavarápido de este mes.
-    window.lavReset = async () => {
-      if (!ensureDb() || lavBusy) return;
-      const tm = anYmd(new Date()).slice(0, 7);
-      if (currentPeriod !== tm) return showToast("Cambia al mes actual para reiniciar", true);
-      if (!lavCfg || !(lavReady.p && lavReady.r)) return showToast("Espera a que carguen los datos de Lavarápido", true);
-      const tasa = fxCop() || Number(lavCfg.tasa) || 0;
-      if (!(tasa > 0)) return showToast("Falta la tasa del día en el Resumen", true);
-      const repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
-      if (!repoId) return showToast("No existe el repositorio Lavadoras", true);
-      if (!repoHasStoredSaldo(repoId)) return showToast("Este repositorio calcula su saldo con los movimientos; no se puede reiniciar así", true);
-      const cop = Math.round(lavNeto(tm).neto), usd = round2(cop / tasa);
-      if (!confirm(`El saldo de Lavadoras quedará en ${formatUSD(usd)} (${cop.toLocaleString("en-US")} COP, el neto de ${anMonthLabel(tm, true)}) y se reemplazarán los ingresos de Lavarápido de este mes. ¿Continuar?`)) return;
-      lavBusy = true;
-      try {
-        const upd = {};
-        Object.entries(state.ingresos || {}).forEach(([id, i]) => { if (i.origen === "lavarapido_sync") upd[`${tm}/ingresos/${id}`] = null; });
-        if (cop !== 0) {
-          const key = push(ref(db, `presupuesto_pareja/${tm}/ingresos`)).key;
-          upd[`${tm}/ingresos/${key}`] = {
-            fecha: anYmd(new Date()), categoria: "Alquiler Lavadoras", monto: usd, usuario: "Compartido",
-            desc: `Neto Lavarápido ${anMonthLabel(tm, true)}: ${cop >= 0 ? "+" : "-"}${Math.abs(cop).toLocaleString("en-US")} COP a ${tasa}`,
-            repositorioId: repoId, repositorioNombre: state.repositorios[repoId].nombre, origen: "lavarapido_sync", mesNeto: tm, deltaCop: cop, tasa
-          };
-        }
-        upd[`repositorios_globales/${repoId}/saldo`] = usd;
-        await set(ref(db, `presupuesto_pareja/config/lavSync/${tm}`), { cop, ts: Date.now() });
-        await update(ref(db, "presupuesto_pareja"), upd);
-        try { localStorage.setItem(`lavSeenSum_${tm}`, String(cop !== 0 ? usd : 0)); } catch (e) { /* sin almacenamiento */ }
-        anCache = {};
-        showToast("Lavadoras reiniciado al neto del mes");
-      } catch (err) {
-        showToast("No se pudo reiniciar: " + err.message, true);
-      } finally {
-        lavBusy = false; renderLavCard(); anAutoRefresh();
-      }
+    window.lavCambiarMes = (v) => {
+      lavMesVista = /^\d{4}-\d{2}$/.test(v) ? v : "";
+      renderLavCard();
     };
 
     window.lavSave = async () => {
       if (!ensureDb()) return;
       const tasa = Number(document.getElementById("lavTasa").value);
       const mant = Number(document.getElementById("lavMant").value);
-      const desde = document.getElementById("lavDesde").value;
       if (!(tasa > 0)) return showToast("La tasa debe ser mayor que cero", true);
       if (!(mant >= 0)) return showToast("El mantenimiento no puede ser negativo", true);
-      if (!/^\d{4}-\d{2}$/.test(desde)) return showToast("Elige el mes de inicio", true);
-      const next = { activo: document.getElementById("lavActivo").checked, tasa, mantenimiento: mant, desde };
+      const next = { activo: document.getElementById("lavActivo").checked, tasa, mantenimiento: mant, desde: (lavCfg && lavCfg.desde) || lavMesActual() };
       await set(ref(db, "presupuesto_pareja/config/lavadoras"), next);
-      showToast("Conexión con Lavarápido guardada");
+      showToast("Configuración de Lavadoras guardada");
       await lavStart();
     };
 
-    window.lavNotifPermission = async () => {
-      if (!("Notification" in window)) return showToast("Este navegador no permite avisos", true);
-      try { await Notification.requestPermission(); } catch (e) { /* permiso no disponible */ }
-      renderLavCard();
+    // Limpieza única: borra los ingresos que la sincronización automática registró (diarios y ajustes)
+    // y devuelve al repositorio Lavadoras lo que esos ingresos le habían sumado.
+    window.lavLimpiar = async () => {
+      if (!ensureDb() || lavBusy) return;
+      lavBusy = true;
+      try {
+        const root = (await get(ref(db, "presupuesto_pareja"))).val() || {};
+        const upd = {}, porRepo = {};
+        let n = 0, total = 0;
+        Object.entries(root).forEach(([m, o]) => {
+          if (!/^\d{4}-\d{2}$/.test(m) || !o || !o.ingresos) return;
+          Object.entries(o.ingresos).forEach(([id, i]) => {
+            if (!i || !(i.origen === "lavarapido_sync" || id === "lavarapido_sync")) return;
+            upd[`${m}/ingresos/${id}`] = null;
+            n++; total += Number(i.monto || 0);
+            if (i.repositorioId) porRepo[i.repositorioId] = (porRepo[i.repositorioId] || 0) + Number(i.monto || 0);
+          });
+        });
+        if (!n) { showToast("No hay ingresos automáticos de Lavarápido para eliminar"); return; }
+        if (!confirm(`Se eliminarán ${n} ingresos automáticos de Lavarápido (suman ${formatUSD(total)}) y se descontarán del saldo del repositorio Lavadoras. Después harás tú el ingreso manual a fin de mes. ¿Continuar?`)) return;
+        Object.entries(porRepo).forEach(([repoId, suma]) => {
+          if (repoHasStoredSaldo(repoId)) upd[`repositorios_globales/${repoId}/saldo`] = increment(-round2(suma));
+        });
+        upd["config/lavSync"] = null;
+        await update(ref(db, "presupuesto_pareja"), upd);
+        anCache = {};
+        showToast(`${n} ingresos automáticos eliminados`);
+      } catch (err) {
+        showToast("No se pudo limpiar: " + err.message, true);
+      } finally {
+        lavBusy = false; anAutoRefresh();
+      }
     };
 
     // ==================== TASA DEL DÍA (COP / VES por USD) ====================
@@ -4957,7 +4960,7 @@
       [unsubTasas, unsubDeudas].forEach((u) => { try { if (u) u(); } catch (e) { /* app anterior cerrada */ } });
       unsubTasas = onValue(ref(db, "presupuesto_pareja/config/tasas"), (s) => {
         state.tasas = s.val() || {};
-        renderFxDeudaCard(); renderCategoryCards(); renderRepositorios(); renderDeudas();
+        renderFxDeudaCard(); renderCategoryCards(); renderRepositorios(); renderDeudas(); renderLavCard();
         if (window.lucide) lucide.createIcons();
       });
       unsubDeudas = onValue(ref(db, "presupuesto_pareja/deudas_globales"), (s) => {
@@ -5136,104 +5139,13 @@
           <p class="text-[10px] text-slate-500">Patrimonio neto = saldo en repositorios − deudas registradas (lo que te deben se muestra aparte). El dinero en custodia no es tuyo y no se cuenta.</p>` : ""}`;
     }
 
-    // ==================== SINCRONIZACIÓN DE LAVADORAS: LIBRO DE MOVIMIENTOS ====================
-    // Cada vez que cambia el neto del mes, se registra un ingreso con la DIFERENCIA, fechado hoy.
-    // Se guarda cuántos pesos ya se registraron por mes, así cada diferencia se convierte con la
-    // tasa de su día y los ingresos anteriores no cambian si la tasa se mueve.
-    async function lavSync() {
-      if (lavBusy || !db || !lavCfg || !lavCfg.activo || !(lavReady.p && lavReady.r)) return;
-      if (!reposLoadedOnce) { lavSchedule(); return; }
-      const tasa = fxCop() || Number(lavCfg.tasa) || 0;
-      if (!(tasa > 0)) { lavSetStatus("Falta la tasa del día (pesos por dólar) en el Resumen", true); return; }
-      lavBusy = true;
-      try {
-        const today = anYmd(new Date()), tm = today.slice(0, 7);
-        let repoId = Object.keys(state.repositorios).find((id) => String(state.repositorios[id].nombre || "").trim().toLowerCase() === "lavadoras");
-        if (!repoId) {
-          repoId = "lavadoras";
-          await runTransaction(ref(db, `presupuesto_pareja/repositorios_globales/${repoId}`), (cur) => (cur === null ? { nombre: "Lavadoras", creado: today, saldo: 0 } : undefined));
-        }
-        const repoNombre = (state.repositorios[repoId] && state.repositorios[repoId].nombre) || "Lavadoras";
-        const repoLegacy = !!state.repositorios[repoId] && !repoHasStoredSaldo(repoId);
-        const cambios = [];
-        if (tm >= lavCfg.desde) for (const m of [tm]) { // solo el mes actual: los meses cerrados no se vuelven a ajustar
-          const local = Math.round(lavNeto(m).neto);
-          const sRef = ref(db, `presupuesto_pareja/config/lavSync/${m}`);
-          await get(sRef); // precarga para que la transacción vea el valor real
-          const legacy = (await get(ref(db, `presupuesto_pareja/${m}/ingresos/lavarapido_sync`))).val();
-          let prevCop = 0;
-          const res = await runTransaction(sRef, (cur) => {
-            prevCop = cur ? Number(cur.cop || 0) : (legacy ? Number(legacy.netoLocal || 0) : 0);
-            if (Math.abs(prevCop - local) < 1) return undefined;
-            return { cop: local, ts: Date.now() };
-          });
-          if (!res.committed) continue;
-          const deltaCop = local - prevCop;
-          const delta = round2(deltaCop / tasa);
-          if (delta === 0) continue;
-          const key = push(ref(db, `presupuesto_pareja/${tm}/ingresos`)).key;
-          const upd = {};
-          upd[`${tm}/ingresos/${key}`] = {
-            fecha: today, categoria: "Alquiler Lavadoras", monto: delta, usuario: "Compartido",
-            desc: `${delta < 0 ? "Ajuste" : "Neto"} Lavarápido ${anMonthLabel(m, true)}: ${deltaCop >= 0 ? "+" : "-"}${Math.abs(Math.round(deltaCop)).toLocaleString("en-US")} COP a ${tasa}`,
-            repositorioId: repoId, repositorioNombre: repoNombre, origen: "lavarapido_sync", mesNeto: m, deltaCop, tasa
-          };
-          if (!repoLegacy) upd[`repositorios_globales/${repoId}/saldo`] = increment(delta);
-          if (tm === currentPeriod) { try { localStorage.setItem(`lavSeenSum_${tm}`, String(round2(lavSyncSum() + delta))); } catch (e) { /* sin almacenamiento */ } }
-          await update(ref(db, "presupuesto_pareja"), upd);
-          cambios.push({ m, delta, deltaCop, repoNombre });
-        }
-        anCache = {};
-        const cm = lavNeto(tm);
-        lavLastInfo = `Último control: ${new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })} · neto de ${anMonthLabel(tm, true)}: ${Math.round(cm.neto).toLocaleString("en-US")} COP (${formatUSD(cm.neto / tasa)})`;
-        lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos · tasa ${tasa.toLocaleString("en-US")} COP`);
-        cambios.forEach((c) => lavAnnounce(c));
-        renderLavCard();
-        anAutoRefresh();
-      } catch (err) {
-        console.error("Sincronización Lavarápido:", err);
-        lavSetStatus("Error al sincronizar: " + err.message, true);
-      } finally {
-        lavBusy = false;
-      }
-    }
-
-    function lavSyncSum() {
-      return round2(Object.values(state.ingresos || {}).filter((i) => i.origen === "lavarapido_sync").reduce((a, i) => a + Number(i.monto || 0), 0));
-    }
-
-    function lavAnnounce(c) {
-      const txt = `Lavadoras: ${c.delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(c.delta))} registrado hoy como ingreso${c.m ? ` (neto de ${anMonthLabel(c.m, true)})` : ""}`;
-      try { localStorage.setItem(LAV_BANNER_KEY, JSON.stringify({ txt, ts: Date.now() })); } catch (e) { /* sin almacenamiento */ }
-      lavRenderBanner();
-      showToast(txt);
-      try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
-      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Lavadoras actualizado", { body: txt }); } catch (e) { /* notificación no disponible */ }
-      if (!c.remote && c.delta !== 0) lavNtfy(c);
-    }
-
-    async function lavNtfy(c) {
-      try {
-        const cfg = getNotifConfig();
-        if (!cfg.activo || !cfg.yo) return;
-        const base = await ensureNtfyBase();
-        if (!base) return;
-        const msg = `${c.delta >= 0 ? "+" : "-"}${formatUSD(Math.abs(c.delta))} (${anMonthLabel(c.m, true)}). Registrado hoy como ingreso en Lavadoras.`;
-        for (const n of [cfg.yo, getPartnerName(cfg.yo)].filter(Boolean)) {
-          await sendNtfy(ntfyTopicFor(base, n), "Lavadoras: neto actualizado", msg, ["moneybag"]);
-        }
-      } catch (err) { console.error("No se pudo enviar el aviso ntfy de lavadoras:", err); }
-    }
-
-    // Avisa en el otro celular cuando aparecen ingresos nuevos de lavadoras
-    function lavWatch() {
-      const k = `lavSeenSum_${currentPeriod}`, cur = lavSyncSum();
-      let seen = null;
-      try { seen = localStorage.getItem(k); } catch (e) { /* sin almacenamiento */ }
-      if (seen !== null && Number(seen) === cur) return;
-      try { localStorage.setItem(k, String(cur)); } catch (e) { /* sin almacenamiento */ }
-      if (seen === null) return;
-      lavAnnounce({ m: "", delta: round2(cur - Number(seen)), remote: true });
+    // ==================== LAVADORAS: SOLO LECTURA ====================
+    // Ya no se registran ingresos ni se toca el saldo del repositorio. Solo se calcula el neto
+    // y se muestra en la pestaña Estadística; el ingreso se hace manualmente a fin de mes.
+    function lavSync() {
+      if (!lavCfg || !lavCfg.activo || !(lavReady.p && lavReady.r)) return;
+      lavSetStatus(`Conectado · ${lavPedidos.length} pedidos leídos`);
+      renderLavCard();
     }
 
     // ==================== COCINA (menú, recetas, precios, compras) ====================
